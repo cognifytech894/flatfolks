@@ -47,3 +47,10 @@ test("firstName takes the first word, empty when blank", () => {
   assert.equal(firstName("   "), "");
   assert.equal(firstName(undefined), "");
 });
+
+test("firstName skips titles like Mr, Dr. and Smt", () => {
+  assert.equal(firstName("Mr Rahul Sharma"), "Rahul");
+  assert.equal(firstName("Dr. Neha Gupta"), "Neha");
+  assert.equal(firstName("smt. kavita"), "kavita");
+  assert.equal(firstName("Mr."), "");
+});

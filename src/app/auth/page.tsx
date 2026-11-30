@@ -5,6 +5,7 @@ import { LockKeyhole, Mail, MapPin, UserRound, UsersRound } from "lucide-react";
 import { BackLink } from "@/components/ui/back-link";
 import { searchLocations } from "@/data/indian-cities";
 import { safeNext } from "@/lib/safe-next";
+import { firstName } from "@/lib/welcome-email";
 
 type PublicUser = { id: string; name: string; email: string; phone?: string; location?: string; gender?: "Male" | "Female" };
 type Step = "email" | "otp" | "onboarding";
@@ -69,6 +70,7 @@ export default function AuthPage() {
   async function completeOnboarding(event: React.FormEvent) {
     event.preventDefault();
     if (!name.trim()) { setMessage("Please enter your name."); return; }
+    if (!firstName(name)) { setMessage("Please enter your name, not just Mr or Ms."); return; }
     setLoading(true); setMessage("");
     try {
       const response = await fetch(`/api/users/${userId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, location, gender: gender || undefined }) });

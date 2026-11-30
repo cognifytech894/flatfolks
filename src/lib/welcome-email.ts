@@ -7,9 +7,15 @@
 
 export type WelcomeEmail = { to: string; subject: string; html: string; text: string };
 
-/** The first word of the name, or "" when there isn't one. */
+// Titles people type before their name ("Mr Rahul Sharma", "Dr. Neha"). The
+// greeting skips them so it never reads "Hi Mr,".
+const TITLES = new Set(["mr", "mrs", "ms", "miss", "mx", "dr", "prof", "er", "adv", "ca", "shri", "sri", "shree", "smt", "kumari", "km", "sir", "madam", "mam", "maam"]);
+
+/** The first word of the name after any titles, or "" when there isn't one. */
 export function firstName(fullName: string | null | undefined): string {
-  return (fullName ?? "").trim().split(/\s+/)[0]?.slice(0, 40) ?? "";
+  const words = (fullName ?? "").trim().split(/\s+/).filter(Boolean);
+  const name = words.find((word) => !TITLES.has(word.toLowerCase().replace(/[.,]/g, "")));
+  return name?.replace(/[.,]+$/, "").slice(0, 40) ?? "";
 }
 
 function escapeHtml(value: string): string {
