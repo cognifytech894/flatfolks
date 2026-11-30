@@ -3,7 +3,7 @@ import { getSessionUserId } from "@/lib/current-user";
 import { claimWelcomeEmail, getUserPhoto, touchLastSeen, updateUser } from "@/lib/database";
 import { sendWelcomeEmail } from "@/lib/email";
 import { siteUrl } from "@/lib/site-url";
-import { buildWelcomeEmail } from "@/lib/welcome-email";
+import { buildWelcomeEmail, firstName } from "@/lib/welcome-email";
 import { isAllowedProfilePhoto } from "@/lib/image-storage";
 import { jsonBody } from "@/lib/json-body";
 import { publicErrorMessage } from "@/lib/public-error";
@@ -23,6 +23,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   // would let someone claim another person's address before they sign up.
   if (body.email !== undefined) return NextResponse.json({ error: "Your sign-in email can't be changed here. Please contact support." }, { status: 400 });
   if (body.name !== undefined && !body.name.trim()) return NextResponse.json({ error: "Name is required." }, { status: 400 });
+  // A title alone ("Mr", "Ms.") isn't a name.
+  if (body.name !== undefined && !firstName(body.name)) return NextResponse.json({ error: "Please enter your name, not just Mr or Ms." }, { status: 400 });
   if (body.name !== undefined && body.name.trim().length > 80) return NextResponse.json({ error: "Name must be 80 characters or fewer." }, { status: 400 });
   if (body.location !== undefined && body.location.length > 160) return NextResponse.json({ error: "Location must be 160 characters or fewer." }, { status: 400 });
   if (body.phone !== undefined && body.phone.trim() && !/^[\d\s+-]{7,20}$/.test(body.phone.trim())) return NextResponse.json({ error: "Enter a valid phone number." }, { status: 400 });
