@@ -22,7 +22,7 @@ export async function proxy(request: NextRequest) {
     }
     return NextResponse.next();
   }
-  // Place and listing URLs are lowercase: /greater-noida/Noida → /greater-noida/noida.
+  // Place and listing URLs are lowercase: /Noida/Sector-62 → /noida/sector-62.
   // (Done here because next.config redirects match paths case-insensitively.)
   if (/[A-Z]/.test(path)) {
     const url = request.nextUrl.clone();

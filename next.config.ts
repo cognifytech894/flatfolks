@@ -69,6 +69,10 @@ const nextConfig: NextConfig = {
       // /gurgaon is the canonical city section; Gurugram URLs are permanent aliases.
       { source: "/gurugram", destination: "/gurgaon", permanent: true },
       { source: "/gurugram/:path*", destination: "/gurgaon/:path*", permanent: true },
+      // The combined "Noida & Greater Noida" page was folded into Noida's own
+      // pages, which target the same searches.
+      { source: "/greater-noida/noida", destination: "/noida", permanent: true },
+      { source: "/greater-noida/noida/:path*", destination: "/noida/:path*", permanent: true },
       // The blog and its guides were removed. Each city guide sends its readers
       // to the live listings for that city; anything else goes home.
       ...Object.entries(removedGuides).map(([slug, destination]) => ({ source: `/blog/${slug}`, destination, permanent: true })),
