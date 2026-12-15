@@ -29,6 +29,7 @@ const staticPageDates: Record<string, string> = {
   "/contact": "2026-11-13",
   "/privacy-policy": "2026-11-17",
   "/terms": "2026-11-13",
+  "/rent-receipt-generator": "2026-12-15",
 };
 
 export function urlset(entries: Entry[]) {
@@ -112,6 +113,7 @@ export async function sitemapEntries(name: SitemapName, preloaded?: Listing[]): 
     return [
       { path: "/", lastModified: lastModified(listings.filter((listing) => inScope(listing, {}))), changeFrequency: "daily", priority: 1 },
       ...[...intents, roomPartner].map((intent) => ({ path: `/${intent.slug}`, lastModified: lastModified(listings.filter((listing) => inScope(listing, { intent }))), changeFrequency: "daily", priority: 0.9 })),
+      { path: "/rent-receipt-generator", lastModified: staticPageDates["/rent-receipt-generator"], changeFrequency: "monthly", priority: 0.5 },
       { path: "/about", lastModified: staticPageDates["/about"], changeFrequency: "monthly", priority: 0.3 },
       { path: "/contact", lastModified: staticPageDates["/contact"], changeFrequency: "yearly", priority: 0.2 },
       { path: "/privacy-policy", lastModified: staticPageDates["/privacy-policy"], changeFrequency: "yearly", priority: 0.1 },
