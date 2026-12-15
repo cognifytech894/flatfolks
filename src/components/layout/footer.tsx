@@ -129,7 +129,7 @@ export function Footer() {
         <FooterOtherCities variants={cityVariants} />
 
         <div className="flex flex-col gap-3 border-t border-white/10 pt-6 text-xs text-brand-100/70 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} FlatFolks (Flat Folks). All rights reserved.</p>
+          <p>© {new Date().getFullYear()} FlatFolks (Flat Folks), flatfolks.in. All rights reserved.</p>
           <p>Made with care in India.</p>
         </div>
       </div></div>

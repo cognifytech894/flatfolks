@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Handshake, LockKeyhole, MapPin, MessageCircle, Rocket, ShieldCheck, Target, UsersRound } from "lucide-react";
+import { ArrowRight, BadgeIndianRupee, Building2, Handshake, LockKeyhole, MapPin, MessageCircle, Rocket, ShieldCheck, Target, UsersRound } from "lucide-react";
 import { BackLink } from "@/components/ui/back-link";
 import { SHOW_STATS, StatsRow } from "@/components/home/stats-row";
 import { siteUrl as baseUrl } from "@/lib/site-url";
+import { contactAddress } from "@/data/contact";
 
 export const metadata: Metadata = {
   title: "About FlatFolks",
-  description: "FlatFolks helps you find rooms, flats, and compatible flatmates in Delhi NCR — free to list, simple search, and direct contact with owners.",
+  description: "FlatFolks (Flat Folks, flatfolks.in) helps you find rooms, flats and flatmates in Delhi NCR and Jaipur. 100% free: no premium plan, no brokerage, no paid contacts.",
   alternates: { canonical: `${baseUrl}/about` },
   openGraph: { title: "About FlatFolks", description: "FlatFolks helps you find rooms, flats, and compatible flatmates, with direct contact with owners.", type: "website", siteName: "FlatFolks", url: `${baseUrl}/about` },
 };
@@ -94,6 +95,19 @@ export default function AboutPage() {
             ))}
           </div>
 
+          {/* What "free" means here, stated plainly. Names no other site. */}
+          <section className="mt-12 rounded-2xl border border-brand-200 bg-brand-50 p-6 sm:p-8">
+            <span className="grid h-11 w-11 place-items-center rounded-full bg-white text-brand-600">
+              <BadgeIndianRupee className="h-5 w-5" />
+            </span>
+            <h2 className="mt-3 text-2xl font-bold">100% free: no premium plan, no brokerage, no paid contact limits</h2>
+            <ul className="mt-4 space-y-2 leading-7 text-stone-700">
+              <li><b>No premium plan.</b> Posting a room, a flat or a requirement is free, and every post is shown the same way.</li>
+              <li><b>No brokerage.</b> You deal with the owner, tenant or flatmate directly. FlatFolks takes no fee from either side.</li>
+              <li><b>No paid contact limits.</b> Seeing a poster&apos;s number never costs money. The only cap is a daily limit that stops scrapers, the same for every member.</li>
+            </ul>
+          </section>
+
           <h2 className="mt-12 text-2xl font-bold">Why Choose FlatFolks?</h2>
           <p className="mt-3 leading-7 text-stone-600">
             We focus on trust, simplicity, and convenience. Every feature is designed to save you time and help you
@@ -121,6 +135,13 @@ export default function AboutPage() {
               </Link>
             </div>
           </div>
+
+          <section className="mt-12">
+            <h2 className="flex items-center gap-2 text-2xl font-bold"><Building2 className="h-5 w-5 text-brand-600" /> Where to find us</h2>
+            <p className="mt-3 leading-7 text-stone-600">
+              FlatFolks (Flat Folks) runs the website flatfolks.in from {contactAddress}.
+            </p>
+          </section>
 
           <p className="mt-10 border-t border-stone-200 pt-6 text-center text-lg font-semibold text-brand-600">
             FlatFolks &mdash; <i>Find Rooms. Find Flatmates. Move Smarter.</i>
