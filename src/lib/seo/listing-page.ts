@@ -75,11 +75,10 @@ export function listingHeading(listing: Listing) {
 }
 
 /**
- * The <h1> on the listing's own page, built from its fields so it always
- * names the kind of place and where it is, in step with the <title>:
+ * The built description of a listing, from its fields:
  * "2 BHK Sharing Flat in Sector 73, Noida – for Female Flatmates".
  */
-export function listingH1(listing: Listing) {
+export function listingDescriptor(listing: Listing) {
   const name = listingName(listing);
   if (listing.listingKind === "flat-requirement") return name;
   const wholeFlat = primaryIntent(listing).slug === "flats-for-rent";
@@ -88,10 +87,16 @@ export function listingH1(listing: Listing) {
   return name;
 }
 
-/** The poster's own title, shown under the <h1> when it says something the built heading doesn't. */
+/** The <h1> on the listing's own page: the title the poster wrote, or the built description when they left it empty. */
+export function listingH1(listing: Listing) {
+  return ownTitle(listing) || listingDescriptor(listing);
+}
+
+/** The built description, shown under a poster's own title so the page still names the kind of place and where it is. */
 export function listingSubheading(listing: Listing) {
   const own = ownTitle(listing);
-  return own && own.toLowerCase() !== listingName(listing).toLowerCase() ? own : undefined;
+  const built = listingDescriptor(listing);
+  return own && own.toLowerCase() !== built.toLowerCase() ? built : undefined;
 }
 
 /**

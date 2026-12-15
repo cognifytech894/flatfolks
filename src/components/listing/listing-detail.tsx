@@ -221,7 +221,7 @@ export function ListingDetail({ listing: original, isLoggedIn, url, crumbs, rela
               <div className="min-w-0 flex-1 space-y-6">
                 <div>
                   <h1 className="text-2xl font-semibold tracking-tight text-stone-950 sm:text-3xl">{listingH1(listing)}</h1>
-                  {listingSubheading(listing) && <p className="mt-2 text-base font-medium text-stone-700">&ldquo;{listingSubheading(listing)}&rdquo;</p>}
+                  {listingSubheading(listing) && <p className="mt-2 text-base font-medium text-stone-700">{listingSubheading(listing)}</p>}
                   <p className="mt-3 flex items-start gap-2 text-stone-600"><MapPin className="mt-1 h-4 w-4 shrink-0" /> {listing.location}</p>
                   {!isRequirement && listing.nearbyMetro && <p className="mt-2 flex items-start gap-2 text-sm text-stone-600"><TrainFront className="mt-0.5 h-4 w-4 shrink-0" /> Nearest metro: {listing.nearbyMetro} <span className="text-stone-500">(as given by the poster)</span></p>}
                   {posted && <p className="mt-2 flex items-center gap-2 text-sm text-stone-500"><Clock className="h-4 w-4" /> Posted {posted}</p>}
