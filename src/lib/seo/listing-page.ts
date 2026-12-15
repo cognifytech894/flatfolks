@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { Crumb } from "@/components/seo/breadcrumbs";
 import type { Listing } from "@/lib/database";
-import { allIntents, baseUrl, canonicalScope, inScope, isGenuine, isLive, listingPath, placeOf, placePath, primaryIntent } from "@/lib/seo/listings";
+import { allIntents, baseUrl, inScope, pageExists, isGenuine, isLive, listingPath, placeOf, placePath, primaryIntent } from "@/lib/seo/listings";
 import { placeLabel } from "@/lib/seo/locations";
 import { isUnindexedCity } from "@/data/priority-locations";
 import { flatConfigurationLabel, listingAmenities, tenantPreferenceLabel } from "@/data/listing-attributes";
@@ -188,7 +188,8 @@ export function listingContext(listing: Listing, all: Listing[]) {
     const { city, trail } = place;
     crumbs.push({ name: city.name, href: placePath(city) });
     trail.forEach((item, index) => crumbs.push({ name: index === 0 && item.areaName ? item.areaName : item.name, href: placePath(city, trail.slice(0, index + 1)) }));
-    crumbs.push({ name: intent.label, href: placePath(city, trail, intent.slug) });
+    // Avenues have no intent pages, so an avenue listing's trail ends at the avenue.
+    if (pageExists(all, { city, trail, intent })) crumbs.push({ name: intent.label, href: placePath(city, trail, intent.slug) });
   } else {
     crumbs.push({ name: intent.label, href: `/${intent.slug}` });
   }
@@ -210,7 +211,7 @@ export function listingContext(listing: Listing, all: Listing[]) {
       const trail = place.trail.slice(0, depth);
       for (const item of allIntents) {
         const scope = { city: place.city, trail, intent: item };
-        if (item.kind === "partner" || canonicalScope(scope) !== scope || !item.matches(listing)) continue;
+        if (!item.matches(listing) || !pageExists(all, scope)) continue;
         links.push([`${item.label} in ${placeLabel(place.city, trail)}`, placePath(place.city, trail, item.slug)]);
       }
     }

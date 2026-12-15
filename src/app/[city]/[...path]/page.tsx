@@ -6,7 +6,7 @@ import { ListingUnavailable } from "@/components/listing/listing-unavailable";
 import { LandingPage, landingMetadata, pickFilters } from "@/components/seo/landing-page";
 import { getListingByIdSuffix, getListings, recordListingView, type Listing } from "@/lib/database";
 import { shouldCountView } from "@/lib/listing-views";
-import { getIntent, listingPath, parseListingSlug, type Scope } from "@/lib/seo/listings";
+import { getIntent, listingPath, pageExists, parseListingSlug, type Scope } from "@/lib/seo/listings";
 import { listingContext, listingMetadata } from "@/lib/seo/listing-page";
 import { getCity, walkPlaces } from "@/lib/seo/locations";
 
@@ -28,9 +28,13 @@ async function resolve(params: Props["params"]): Promise<Resolved | undefined> {
   const rest = path.slice(trail.length);
   if (rest.length === 0) return { kind: "landing", scope: { city, trail } };
   if (rest.length > 1) return undefined;
-  // Every page type exists at every level (src/seo/keywords.ts); anything else that isn't a listing is a 404.
+  // Page types (src/seo/keywords.ts) exist where pageExists says: an empty
+  // keyword or place-level intent page, or any avenue page type, is a 404.
   const intent = getIntent(rest[0]);
-  if (intent) return { kind: "landing", scope: { city, trail, intent } };
+  if (intent) {
+    const scope = { city, trail, intent };
+    return pageExists(await getListings().catch(() => []), scope) ? { kind: "landing", scope } : undefined;
+  }
   const suffix = parseListingSlug(rest[0]);
   const listing = suffix ? await getListingByIdSuffix(suffix) : undefined;
   return listing ? { kind: "listing", listing, requestedPath: `/${citySlug}/${path.join("/")}` } : undefined;

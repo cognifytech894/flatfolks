@@ -15,11 +15,11 @@ const GA_MEASUREMENT_ID = "G-VN0CYSJ8R4";
 
 export const metadata: Metadata = {
   metadataBase: new URL(baseUrl),
-  // The home page's title (it sets none of its own). Keeps Noida, the main market, without the site name.
-  title: { default: "Rooms, Flats & Flatmates in Noida & Delhi NCR", template: "%s" },
+  // The home page's title (it sets none of its own).
+  title: { default: "FlatFolks – Rooms, Flats & Flatmates in Delhi NCR", template: "%s" },
   description: "FlatFolks (Flat Folks) helps you find rooms, flatmates, and shared accommodations, with direct contact with owners.",
   openGraph: {
-    title: "Rooms, Flats & Flatmates in Noida & Delhi NCR",
+    title: "FlatFolks – Rooms, Flats & Flatmates in Delhi NCR",
     description: "Find rooms, sharing flats and flatmates in Noida, Greater Noida, Delhi, Gurgaon & Jaipur. Free to list, contact owners directly, zero fees.",
     type: "website",
     siteName: "FlatFolks",

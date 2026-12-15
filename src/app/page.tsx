@@ -57,11 +57,11 @@ function isNewListing(createdAt: string | undefined) {
 // Covers every city, so the home page doesn't compete with /noida for Noida searches.
 const description = "Find rooms, sharing flats and flatmates in Noida, Greater Noida, Delhi, Gurgaon & Jaipur. Free to list, contact owners directly, zero fees.";
 
-const homeTitle = "Rooms, Flats & Flatmates in Noida & Delhi NCR";
+const homeTitle = "FlatFolks – Rooms, Flats & Flatmates in Delhi NCR";
 
 // No `title` here on purpose: it inherits the root layout's `default` title.
-// Titles never carry the site name ("| FlatFolks"): search results show the
-// page's own title only (layout template "%s").
+// Each page writes its whole title (layout template "%s"); the brand goes in
+// only where a page puts it there.
 export const metadata: Metadata = {
   description,
   alternates: { canonical: baseUrl },

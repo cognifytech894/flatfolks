@@ -27,10 +27,8 @@ export type Place = {
   globalAliases?: string[];
   /** Short area name appended to titles of places below this one, e.g. "Greater Noida West". */
   areaName?: string;
-  /** Hub page is indexed even before it has listings (it carries enough original copy). */
-  alwaysIndex?: boolean;
-  /** Hand-picked hub-page metadata for the highest-priority places. */
-  seo?: { h1?: string; title?: string; description?: string };
+  /** Hand-picked hub-page meta description for the highest-priority places. */
+  seo?: { description?: string };
   children?: Place[];
 };
 
@@ -39,8 +37,6 @@ export type City = {
   name: string;
   state: string;
   aliases: string[];
-  /** City page is indexed even before it has listings. Other city pages wait for their first one. */
-  alwaysIndex?: boolean;
   places: Place[];
 };
 
@@ -82,15 +78,14 @@ const noidaExtension: Place = {
   displayName: "Greater Noida West (Noida Extension)",
   areaName: "Greater Noida West",
   aliases: ["greater noida west", "gr noida west", "noida extn", "gaur city"],
-  alwaysIndex: true,
   children: [
     gaurCity("Gaur City 1", ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th"], {
       aliases: ["gaur city i", "gaur city one"],
-      seo: { h1: "Flats & Flatmates in Gaur City 1", title: "Flats & Flatmates in Gaur City 1, Greater Noida West", description: "Find flats, flatmates and sharing flats in Gaur City 1, Greater Noida West. Browse available rooms and rental flats on FlatFolks." },
+      seo: { description: "Find flats, flatmates and sharing flats in Gaur City 1, Greater Noida West. Browse available rooms and rental flats on FlatFolks." },
     }),
     gaurCity("Gaur City 2", ["10th", "11th", "12th", "13th", "14th", "15th", "16th"], {
       aliases: ["gaur city ii", "gaur city two"],
-      seo: { h1: "Flats & Flatmates in Gaur City 2", title: "Flats & Flatmates in Gaur City 2, Greater Noida West", description: "Find flats, flatmates and sharing flats in Gaur City 2, Greater Noida West. Explore available rooms and rental flats on FlatFolks." },
+      seo: { description: "Find flats, flatmates and sharing flats in Gaur City 2, Greater Noida West. Explore available rooms and rental flats on FlatFolks." },
     }),
     society("Mahagun Mywoods", { aliases: ["mahagun my woods", "mywoods"] }),
     society("Nirala Estate"),
@@ -158,8 +153,6 @@ export const cities: City[] = [
     name: "Greater Noida",
     state: "Uttar Pradesh",
     aliases: ["greater noida", "greater noida west", "noida extension", "gr noida"],
-    // Parent of Greater Noida West, the main market, so it stays indexed.
-    alwaysIndex: true,
     places: [
       noidaExtension,
       { slug: "knowledge-park", name: "Knowledge Park", aliases: ["knowledge park 1", "knowledge park 2", "knowledge park 3", "knowledge park i", "knowledge park ii", "knowledge park iii"] },

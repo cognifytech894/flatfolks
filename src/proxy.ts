@@ -1,5 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isDeletedListing } from "@/lib/database";
+import { getListingById, getListingByIdSuffix, isDeletedListing } from "@/lib/database";
+import { listingPath } from "@/lib/seo/listings";
+import { getCity } from "@/lib/seo/locations";
+import { REDIRECTED_INTENTS } from "@/seo/keywords";
 import { isAllowedOrigin } from "@/lib/same-origin";
 
 // A permanently deleted post's URL answers 410 Gone (not 404), which tells
@@ -29,11 +32,33 @@ export async function proxy(request: NextRequest) {
     url.pathname = path.toLowerCase();
     return NextResponse.redirect(url, 308);
   }
-  const key = path.match(propertyId)?.[1] || path.match(listingSlug)?.[1];
-  if (key && (await isDeletedListing(key).catch(() => false))) {
+  // /{city}/{place...}/roommate and /room-partner only repeated that place's
+  // flatmates page, so they 301 there. The national /room-partner stays.
+  const segments = path.split("/").filter(Boolean);
+  const last = segments[segments.length - 1];
+  if (segments.length >= 2 && REDIRECTED_INTENTS[last] && getCity(segments[0])) {
+    return redirect301(request, `/${[...segments.slice(0, -1), REDIRECTED_INTENTS[last]].join("/")}`);
+  }
+  const id = path.match(propertyId)?.[1];
+  const key = id || path.match(listingSlug)?.[1];
+  if (!key) return NextResponse.next();
+  // A listing whose title or place changed (or an old /property/{id} URL)
+  // 301s to its current URL; a deleted one answers 410 Gone.
+  const listing = await (id ? getListingById(id) : getListingByIdSuffix(key)).catch(() => undefined);
+  if (listing) {
+    const canonical = listingPath(listing);
+    return canonical === path ? NextResponse.next() : redirect301(request, canonical);
+  }
+  if (await isDeletedListing(key).catch(() => false)) {
     return new NextResponse(goneHtml, { status: 410, headers: { "Content-Type": "text/html; charset=utf-8", "X-Robots-Tag": "noindex" } });
   }
   return NextResponse.next();
+}
+
+function redirect301(request: NextRequest, pathname: string) {
+  const url = request.nextUrl.clone();
+  url.pathname = pathname;
+  return NextResponse.redirect(url, 301);
 }
 
 export const config = {

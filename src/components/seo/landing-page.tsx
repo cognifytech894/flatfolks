@@ -10,7 +10,7 @@ import type { Listing } from "@/lib/database";
 import { affordsRent, parseBudget, parseRent, rupees, withinBudget } from "@/lib/budget";
 import { safeJsonLd } from "@/lib/json-ld";
 import { listingsForVisitor } from "@/lib/visitor";
-import { allIntents, baseUrl, canonicalScope, childPlacesByListings, cities, inScope, intents, isScopeIndexable, isSeekerIntent, listingPath, placePath, type Intent, type Scope } from "@/lib/seo/listings";
+import { allIntents, baseUrl, childPlacesByListings, cities, inScope, intents, isScopeIndexable, isSeekerIntent, listingPath, pageExists, placePath, type Intent, type Scope } from "@/lib/seo/listings";
 import { childPlaces, placeLabel, type City, type IntentSlug, type Place } from "@/lib/seo/locations";
 import { listingName } from "@/lib/seo/listing-page";
 import { placeBlurb } from "@/lib/seo/place-content";
@@ -33,11 +33,11 @@ const nationalCopy: Partial<Record<IntentSlug, { h1: string; title: string }>> =
   },
   flatmates: {
     h1: "Find Flatmates & Roommates",
-    title: "How to Find Flatmates",
+    title: "Find Flatmates in Delhi NCR – No Brokerage | FlatFolks",
   },
   "room-partner": {
     h1: "Find a Room Partner",
-    title: "How to Find Room Partner",
+    title: "How to Find a Room Partner in Delhi NCR | FlatFolks",
   },
 };
 
@@ -76,75 +76,53 @@ const pageTitles: Record<string, string> = {
   "/noida/flatmates": "Flats and Flatmates in Noida",
 };
 
+/** A hub's own name: "Noida", "Sector 62", "Greater Noida West", "Gaur City 1", "Gaur City 1 7th Avenue". */
+function hubName(scope: Scope): string {
+  const trail = scope.trail || [];
+  const place = deepest(scope);
+  if (!place) return scope.city!.name;
+  if (place.kind === "avenue") return `${trail[trail.length - 2].name} ${place.name}`;
+  return place.areaName || place.name;
+}
+
+/** What a hub sits in: the city for a locality, the area ("Greater Noida West") for a society; none for a city or avenue. */
+function hubParent(scope: Scope): string | undefined {
+  const trail = scope.trail || [];
+  const place = deepest(scope);
+  if (!place || place.kind === "avenue") return undefined;
+  if (trail.length === 1) return scope.city!.name;
+  return trail.find((item) => item.areaName)?.areaName || trail[trail.length - 2].name;
+}
+
+/**
+ * Every place hub's title has one pattern:
+ * "Rooms, Flats & Flatmates in {Place}, {Parent} | FlatFolks", dropping the
+ * parent, then the brand, until it fits 60 characters.
+ */
+function hubTitle(scope: Scope): string {
+  const base = `Rooms, Flats & Flatmates in ${hubName(scope)}`;
+  const parent = hubParent(scope);
+  const candidates = [parent ? `${base}, ${parent} | FlatFolks` : "", `${base} | FlatFolks`, parent ? `${base}, ${parent}` : "", base];
+  return candidates.find((candidate) => candidate && candidate.length <= 60) || base;
+}
+
 function heading(scope: Scope): string {
   if (pageTitles[landingPath(scope)]) return pageTitles[landingPath(scope)];
   const place = label(scope);
   if (!place) return scope.intent ? nationalCopy[scope.intent.slug]?.h1 || scope.intent.label : "Sharing Flats, Flats for Rent & Flatmates";
   if (scope.intent) return `${scope.intent.label} in ${place}`;
-  const node = deepest(scope);
-  if (node?.seo?.h1) return node.seo.h1;
-  return isSmallPlace(scope) ? `Flats & Flatmates in ${place}` : placeTitle(scope, place);
+  return `Rooms, Flats & Flatmates in ${hubName(scope)}`;
 }
 
-// Short titles for city and locality pages. Each page gets one of these,
-// picked from its URL, so a page's title never changes while neighbouring
-// pages read differently. None repeats an intent page's own title
-// ("Sharing Flat in …", "Flatmates in …", "Flats for Rent in …").
-const placeTitles = [
-  (place: string) => `Rooms & Flatmates in ${place}`,
-  (place: string) => `Shared Rooms in ${place}`,
-  (place: string) => `Flatmates & Rooms in ${place}`,
-  (place: string) => `Flat & Flatmates in ${place}`,
-  (place: string) => `Rooms for Rent & Flatmates in ${place}`,
-  (place: string) => `Shared Accommodation & Roommates in ${place}`,
-];
-
-// Places whose names would make the picked pattern too long for search results.
-const shortPlaceTitles: Record<string, string> = {
-  "/greater-noida/noida-extension": "Shared Rooms in Greater Noida West",
-  "/gurgaon/golf-course-extension-road": "Rooms & Flatmates in Golf Course Ext. Road, Gurgaon",
-  "/ghaziabad/raj-nagar-extension": "Rooms & Flatmates in Raj Nagar Extension, Ghaziabad",
-};
-
-// Hand-picked titles for the main city pages.
-const cityTitles: Record<string, string> = {
-  noida: "Flats, Rooms & Flatmates in Noida",
-  "greater-noida": "Flats, Rooms & Flatmates in Greater Noida",
-  delhi: "Flats, Rooms & Flatmates in Delhi",
-  gurgaon: "Flats, Rooms & Flatmates in Gurgaon",
-  ghaziabad: "Flats, Rooms & Flatmates in Ghaziabad",
-  faridabad: "Flats, Rooms & Flatmates in Faridabad",
-  jaipur: "Flats, Rooms & Flatmates in Jaipur",
-};
-
-function placeTitle(scope: Scope, place: string): string {
-  const path = landingPath(scope);
-  if (shortPlaceTitles[path]) return shortPlaceTitles[path];
-  let hash = 0;
-  for (const char of path) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return placeTitles[hash % placeTitles.length](place);
-}
-
-/** Plain page titles, as they read in search results: "Sharing Flat in Greater Noida". No site name, no taglines. */
+/** Page titles as they read in search results: "Sharing Flat in Greater Noida"; hubs follow hubTitle. */
 function title(scope: Scope): string {
   if (pageTitles[landingPath(scope)]) return pageTitles[landingPath(scope)];
   const place = titleLabel(scope);
   if (!place) return scope.intent ? nationalCopy[scope.intent.slug]?.title || scope.intent.label : heading(scope);
-  if (scope.intent && isKeywordIntent(scope.intent)) {
-    // "Girls Rooms for Rent in Gaur City 2, Greater Noida West"; without the area when that runs past 60 characters.
-    const full = `${scope.intent.label} in ${place}`;
-    return full.length <= 60 ? full : `${scope.intent.label} in ${label(scope)}`;
-  }
-  switch (scope.intent?.slug) {
-    case "sharing-flat":
-    case "flats-for-rent": return `${scope.intent.label} in ${place}`;
-    // City pages answer the "how to find…" searches; deeper places keep the plain form.
-    case "flatmates":
-    case "room-partner": return scope.trail?.length ? `${scope.intent.label} in ${place}` : `How to Find ${scope.intent.label} in ${place}`;
-    default:
-      if (!scope.trail?.length && cityTitles[scope.city!.slug]) return cityTitles[scope.city!.slug];
-      return deepest(scope)?.seo?.title || (isSmallPlace(scope) ? `Flats & Flatmates in ${place}` : heading(scope));
-  }
+  if (!scope.intent) return hubTitle(scope);
+  // "Girls Rooms for Rent in Gaur City 2, Greater Noida West"; without the area when that runs past 60 characters.
+  const full = scope.intent.slug === "flatmates" && !scope.trail?.length ? `How to Find Flatmates in ${place}` : `${scope.intent.label} in ${place}`;
+  return full.length <= 60 ? full : `${scope.intent.label} in ${label(scope)}`;
 }
 
 /** The keyword-variant page types from src/seo/keywords.ts (rooms-for-rent, single-room, gender pages…). */
@@ -209,6 +187,11 @@ function withinLength(text: string): string {
   let sentences = text.match(/[^.!?]+[.!?]+(?=\s|$)/g)?.map((sentence) => sentence.trim()) || [text];
   while (sentences.join(" ").length > 160 && sentences.length > 1) sentences = sentences.slice(0, -1);
   let out = sentences.join(" ");
+  // One sentence that's still too long ends at its last clause that fits.
+  if (out.length > 160) {
+    const cut = Math.max(out.lastIndexOf(", ", 158), out.lastIndexOf(": ", 158), out.lastIndexOf(" and ", 158));
+    out = `${out.slice(0, cut > 80 ? cut : out.lastIndexOf(" ", 158)).replace(/[,:;\s]+$/, "")}.`;
+  }
   for (const extra of ["Contact them directly, zero fees.", "Free to post your own."]) if (out.length < 120 && `${out} ${extra}`.length <= 160) out = `${out} ${extra}`;
   return out;
 }
@@ -288,12 +271,11 @@ export function landingMetadata(scope: Scope, listings: Listing[], filters: Land
   const matches = listings.filter((listing) => inScope(listing, scope));
   const pageTitle = title(scope);
   const pageDescription = withinLength(description(scope, matches));
-  // Page types that duplicate another (roommate → flatmates) point their canonical at it.
-  const canonicalTarget = canonicalScope(scope);
-  const canonical = `${baseUrl}${landingPath(canonicalTarget)}`;
+  // Every page is its own canonical; page types that would only repeat another redirect instead (src/proxy.ts).
+  const canonical = `${baseUrl}${landingPath(scope)}`;
   // Filtered views (budget, gender) are for visitors, not separate search
   // results: they point back at the clean page and stay out of the index.
-  const indexable = !hasFilters(filters) && (scope.city ? isScopeIndexable(listings, scope) || canonicalTarget !== scope : true);
+  const indexable = !hasFilters(filters) && isScopeIndexable(listings, scope);
   return {
     title: pageTitle,
     description: pageDescription,
@@ -432,7 +414,7 @@ function nationalSeekerFaqs(intent: Intent, matches: Listing[]): Faq[] {
   const faqs: Faq[] = [];
   if (matches.length >= 3) faqs.push({ question: `What budget do people looking for a ${who} have?`, answer: `The ${matches.length} people looking on FlatFolks right now have budgets of ${rentRange(matches)} a month, with a median of ${rupees(medianRent(matches))}.` });
   faqs.push({ question: `Where are people looking for a ${who}?`, answer: top.length
-    ? `Right now: ${top.map(({ city, count }) => `[${city.name}](${placePath(city, [], intent.slug)}) (${count})`).join(", ")}.`
+    ? `Right now: ${top.map(({ city, count }) => `[${city.name}](${placePath(city, [], "flatmates")}) (${count})`).join(", ")}.`
     : `Nobody right now. [Post your room](/property?intent=flatmate) and people looking in your area will find it.` });
   faqs.push({ question: `How do ${who}s usually split the rent?`, answer: "Most split the rent by room: a bigger room or one with its own bathroom pays more, and a shared room is split equally. The deposit, electricity, Wi-Fi, maid and cook are usually split equally. Agree on it, and on the notice period, before moving in." });
   faqs.push({ question: `How do I stay safe when meeting a ${who}?`, answer: "Meet in person and visit the flat before paying anything. Don't pay a deposit or token to someone you haven't met, get the rent, deposit and notice period in writing, and don't share OTPs or bank details." });
@@ -475,22 +457,18 @@ function faqsFor(scope: Scope, matches: Listing[], listings: Listing[]): Faq[] {
     const askAbout = intent?.gender === "Female" ? "Male" : "Female";
     const genderPage = allIntents.find((item) => item.kind === "gender" && item.gender === askAbout && !item.noun[0].includes("flatmate"))!;
     const words = genderWords[askAbout];
-    const count = listings.filter((listing) => inScope(listing, { city, trail, intent: genderPage })).length;
-    const link = `[${genderPage.label.toLowerCase()} in ${place}](${placePath(city, trail, genderPage.slug)})`;
+    const genderScope = { city, trail, intent: genderPage };
+    const count = listings.filter((listing) => inScope(listing, genderScope)).length;
+    const link = pageExists(listings, genderScope) ? ` See [${genderPage.label.toLowerCase()} in ${place}](${placePath(city, trail, genderPage.slug)}).` : "";
     faqs.push({ question: `Are there ${words.plural}-only rooms in ${place}?`, answer: count
-      ? `Yes. ${count === 1 ? `1 post in ${place} is` : `${count} posts in ${place} are`} for ${words.synonyms[0]} only, where the poster wants ${words.synonyms[2]} flatmates or tenants. See ${link}.`
-      : `Not right now. Posts in ${place} that want ${words.synonyms[0]} or ${words.synonyms[1]} only will show on ${link}.` });
+      ? `Yes. ${count === 1 ? `1 post in ${place} is` : `${count} posts in ${place} are`} for ${words.synonyms[0]} only, where the poster wants ${words.synonyms[2]} flatmates or tenants.${link}`
+      : `Not right now. When someone in ${place} posts a room for ${words.synonyms[0]} or ${words.synonyms[1]} only, it will show here.` });
   }
 
-  // Nearby places, linked on the same page type.
-  const near = trail.length
-    ? childPlacesByListings(listings, city, trail.slice(0, -1)).filter(({ place: other }) => other !== trail[trail.length - 1]).slice(0, 4)
-    : childPlacesByListings(listings, city).slice(0, 4);
+  // Nearby places, linked on the same page type where that page exists.
+  const near = nearbyPages(scope, listings).slice(0, 4);
   if (near.length) {
-    const links = near.map(({ place: other }) => {
-      const otherTrail = [...trail.slice(0, trail.length ? -1 : undefined), other];
-      return `[${placeLabel(city, otherTrail)}](${placePath(city, otherTrail, intent?.slug)})`;
-    });
+    const links = near.map((otherTrail) => `[${placeLabel(city, otherTrail)}](${placePath(city, otherTrail, intent?.slug)})`);
     faqs.push({ question: trail.length ? `Which areas are near ${place}?` : `Which areas of ${city.name} have the most listings?`, answer: `${trail.length ? "Nearby" : "Most listings are in"} ${links.slice(0, -1).join(", ")}${links.length > 1 ? " and " : ""}${links[links.length - 1]}.` });
   }
 
@@ -499,26 +477,37 @@ function faqsFor(scope: Scope, matches: Listing[], listings: Listing[]): Faq[] {
 }
 
 /**
- * Links to the place's other page types and to the same page type in nearby
- * places. Keyword pages are linked only once they have a listing, so links
- * don't lead to empty pages; the core intents are always linked.
+ * Sibling places (or, on a city page, its areas), most listings first, whose
+ * page of the same type exists: hubs always do, intent and keyword pages only
+ * with a listing (src/lib/seo/listings.ts pageExists).
  */
+function nearbyPages(scope: Scope, listings: Listing[]): Place[][] {
+  const { city, intent } = scope;
+  if (!city) return [];
+  const trail = scope.trail || [];
+  const parent = trail.slice(0, trail.length ? -1 : undefined);
+  return childPlacesByListings(listings, city, parent)
+    .filter(({ place: other }) => other !== trail[trail.length - 1])
+    .map(({ place: other }) => [...parent, other])
+    .filter((otherTrail) => pageExists(listings, { city, trail: otherTrail, intent }));
+}
+
+/** Links to the place's other page types and to the same page type in nearby places, only where those pages exist. */
 function relatedLinks(scope: Scope, listings: Listing[]): { title: string; links: [string, string][] }[] {
   const { city, intent } = scope;
-  // National intent pages link the same page in every city.
-  if (!city) return intent ? [{ title: `${intent.label} by city`, links: cities.map((item) => [`${intent.label} in ${item.name}`, placePath(item, [], intent.slug)] as [string, string]) }] : [];
+  // National intent pages link each city's page (room partner: its flatmates page, which room-partner URLs redirect to).
+  if (!city) {
+    if (!intent) return [];
+    const target = intent.slug === "room-partner" ? intents.find((item) => item.slug === "flatmates")! : intent;
+    return [{ title: `${target.label} by city`, links: cities.map((item) => [`${target.label} in ${item.name}`, placePath(item, [], target.slug)] as [string, string]) }];
+  }
   const trail = scope.trail || [];
   const place = label(scope)!;
   const here = allIntents
-    .filter((item) => item !== intent && item.kind !== "partner")
-    .filter((item) => canonicalScope({ city, trail, intent: item }).intent === item)
-    .filter((item) => item.kind === "core" || listings.some((listing) => inScope(listing, { city, trail, intent: item })))
+    .filter((item) => item !== intent && pageExists(listings, { city, trail, intent: item }))
     .map((item) => [`${item.label} in ${place}`, placePath(city, trail, item.slug)] as [string, string]);
-  const siblings = trail.length ? childPlacesByListings(listings, city, trail.slice(0, -1)).filter(({ place: other }) => other !== trail[trail.length - 1]) : childPlacesByListings(listings, city);
-  const nearby = siblings.slice(0, 8).map(({ place: other }) => {
-    const otherTrail = [...trail.slice(0, trail.length ? -1 : undefined), other];
-    return [`${intent ? intent.label : "Rooms & flatmates"} in ${placeLabel(city, otherTrail)}`, placePath(city, otherTrail, intent?.slug)] as [string, string];
-  });
+  const nearby = nearbyPages(scope, listings).slice(0, 8).map((otherTrail) =>
+    [`${intent ? intent.label : "Rooms & flatmates"} in ${placeLabel(city, otherTrail)}`, placePath(city, otherTrail, intent?.slug)] as [string, string]);
   return [
     ...(here.length ? [{ title: `More in ${place}`, links: here }] : []),
     ...(nearby.length ? [{ title: trail.length ? "Nearby" : `Areas of ${city.name}`, links: nearby }] : []),
@@ -616,7 +605,7 @@ export async function LandingPage({ scope, listings: allListings, filters }: { s
                 <div className="mt-2 rounded-2xl border border-dashed border-stone-300 p-8 text-center text-sm text-stone-600">
                   <p>{inPage.length ? "No listings match these filters." : `No ${intent.label.toLowerCase()} listings${place ? ` in ${place}` : ""} yet.`}</p>
                   <Link href={postHref} className="mt-3 inline-block font-semibold text-brand-600">Be the first to post one</Link>
-                  {city && trail.length > 0 && <p className="mt-2"><Link href={placePath(city, trail.slice(0, -1), intent.slug)} className="font-semibold text-brand-600">See {intent.label.toLowerCase()} in {placeLabel(city, trail.slice(0, -1))}</Link></p>}
+                  {city && trail.length > 0 && pageExists(listings, { city, trail: trail.slice(0, -1), intent }) && <p className="mt-2"><Link href={placePath(city, trail.slice(0, -1), intent.slug)} className="font-semibold text-brand-600">See {intent.label.toLowerCase()} in {placeLabel(city, trail.slice(0, -1))}</Link></p>}
                 </div>
               )}
             </section>
@@ -627,7 +616,7 @@ export async function LandingPage({ scope, listings: allListings, filters }: { s
                 <section key={section.slug} className="mt-10">
                   <div className="flex items-baseline justify-between gap-4">
                     <h2 className="text-xl font-semibold text-stone-900">{section.label} in {place}</h2>
-                    <Link href={landingPath({ ...scope, intent: section })} className="inline-flex shrink-0 items-center gap-1 py-1 text-sm font-semibold text-brand-600 hover:underline">View all <ArrowRight className="h-4 w-4" /></Link>
+                    {pageExists(listings, { ...scope, intent: section }) && <Link href={landingPath({ ...scope, intent: section })} className="inline-flex shrink-0 items-center gap-1 py-1 text-sm font-semibold text-brand-600 hover:underline">View all <ArrowRight className="h-4 w-4" /></Link>}
                   </div>
                   {sectionListings.length
                     ? <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{sectionListings.map((listing) => <ListingCard key={listing.id} listing={listing} />)}</div>

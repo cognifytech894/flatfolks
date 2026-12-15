@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { unstable_cache } from "next/cache";
-import { getListings } from "@/lib/database";
+import { getListings, type Listing } from "@/lib/database";
 import { popularSearches } from "@/lib/seo/popular";
 import { ArrowRight, Mail, MapPin, ShieldCheck } from "lucide-react";
 import { FlatFolksLogo } from "@/components/ui/flatfolks-logo";
 import { contactAddress, contactEmail, socialLinks } from "@/data/contact";
-import { getIntent, placePath } from "@/lib/seo/listings";
+import { getIntent, pageExists, placePath } from "@/lib/seo/listings";
 import { getCity, placeLabel, type City, type IntentSlug, type Place } from "@/lib/seo/locations";
 import { FooterCityColumns, FooterOtherCities, type FooterColumn, type FooterLink, type FooterVariant } from "@/components/layout/footer-city-links";
 
@@ -29,14 +29,19 @@ const everyCityColumns: FooterColumn[] = intentColumns.map((column) => ({
 // A city's (or Greater Noida West's) own pages: that place, then its first
 // areas in the order locations.ts lists them (most important first).
 const AREAS_PER_COLUMN = 6;
-function placeColumns(city: City, trail: Place[], name: string, areas: Place[]): FooterColumn[] {
-  return intentColumns.map((column) => ({
-    title: column.title,
-    links: [
-      [`${intentLabel(column.slug)} in ${name}`, placePath(city, trail, column.slug)] as FooterLink,
-      ...areas.slice(0, AREAS_PER_COLUMN).map((area) => [`${intentLabel(column.slug)} in ${placeLabel(city, [...trail, area])}`, placePath(city, [...trail, area], column.slug)] as FooterLink),
-    ],
-  }));
+// Only pages that exist (an area's intent page needs a listing, see pageExists).
+function placeColumns(listings: Listing[], city: City, trail: Place[], name: string, areas: Place[]): FooterColumn[] {
+  return intentColumns.map((column) => {
+    const intent = getIntent(column.slug)!;
+    return {
+      title: column.title,
+      links: [
+        ...(pageExists(listings, { city, trail, intent }) ? [[`${intentLabel(column.slug)} in ${name}`, placePath(city, trail, column.slug)] as FooterLink] : []),
+        ...areas.filter((area) => pageExists(listings, { city, trail: [...trail, area], intent })).slice(0, AREAS_PER_COLUMN)
+          .map((area) => [`${intentLabel(column.slug)} in ${placeLabel(city, [...trail, area])}`, placePath(city, [...trail, area], column.slug)] as FooterLink),
+      ],
+    };
+  }).filter((column) => column.links.length);
 }
 const otherCities = (current: City): FooterLink[] => footerCities.filter((city) => city !== current).map((city) => [city.name, placePath(city)]);
 
@@ -60,10 +65,10 @@ async function footerVariants(): Promise<{ fallback: FooterColumn[]; variants: F
   return {
     fallback: [...everyCityColumns, ...popularColumn("Popular searches", everywhere)],
     variants: [
-      ...footerCities.map((city) => ({ path: placePath(city), columns: [...placeColumns(city, [], city.name, city.places), ...popularColumn(`Popular in ${city.name}`, popularIn(city))], others: otherCities(city) })),
+      ...footerCities.map((city) => ({ path: placePath(city), columns: [...placeColumns(listings, city, [], city.name, city.places), ...popularColumn(`Popular in ${city.name}`, popularIn(city))], others: otherCities(city) })),
       {
         path: placePath(greaterNoida, [noidaExtension]),
-        columns: [...placeColumns(greaterNoida, [noidaExtension], "Greater Noida West", noidaExtension.children || []), ...popularColumn("Popular in Greater Noida West", popularIn(greaterNoida, [noidaExtension]))],
+        columns: [...placeColumns(listings, greaterNoida, [noidaExtension], "Greater Noida West", noidaExtension.children || []), ...popularColumn("Popular in Greater Noida West", popularIn(greaterNoida, [noidaExtension]))],
         others: otherCities(greaterNoida),
       },
     ],

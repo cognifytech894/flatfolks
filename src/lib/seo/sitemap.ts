@@ -100,8 +100,8 @@ function landingEntries(listings: Listing[], scopes: Scope[], priority: number):
 }
 
 // Every page type at a place: hub, core intents and the keyword pages of
-// src/seo/keywords.ts. isScopeIndexable leaves out the thin, duplicate and
-// canonicalised ones (roommate, and room-partner below city level).
+// src/seo/keywords.ts. isScopeIndexable leaves out pages that don't exist
+// (empty keyword pages, avenue page types) and those under the threshold.
 function withIntents(scope: Scope): Scope[] {
   return [scope, ...allIntents.map((intent) => ({ ...scope, intent }))];
 }

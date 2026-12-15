@@ -9,17 +9,28 @@
 import type { Listing } from "@/lib/database";
 
 /**
- * Genuine listings a keyword-variant page (rooms-for-rent, single-room,
- * shared-room and the gender pages) needs before it's indexed and goes in a
+ * Genuine listings any listing-based page (city, locality, society and avenue
+ * hubs, and every page type below) needs before it's indexed and goes in a
  * sitemap. Below it the page still works for visitors, as noindex, follow.
- * The original page types (hubs, sharing-flat, flats-for-rent, flatmates)
- * keep the per-level minimums in src/lib/seo/listings.ts.
  */
 export const MIN_LISTINGS_TO_INDEX = 3;
 
+/**
+ * The main market's pages, indexed whatever their listing count, so an empty
+ * spell never drops them from Google. Everything else follows
+ * MIN_LISTINGS_TO_INDEX.
+ */
+export const ALWAYS_INDEXED = new Set(["/noida", "/greater-noida", "/greater-noida/noida-extension", "/noida/sharing-flat"]);
+
+/**
+ * Page types that would only repeat /{place}/flatmates: their URLs 301 there
+ * at every level (src/proxy.ts). Only the national /room-partner page stays.
+ */
+export const REDIRECTED_INTENTS: Record<string, IntentSlug> = { roommate: "flatmates", "room-partner": "flatmates" };
+
 export type IntentSlug =
   | "sharing-flat" | "flats-for-rent" | "flatmates" | "room-partner"
-  | "rooms-for-rent" | "single-room" | "shared-room" | "roommate"
+  | "rooms-for-rent" | "single-room" | "shared-room"
   | "girls-rooms" | "boys-rooms" | "female-flatmates" | "male-flatmates";
 
 export type Intent = {
@@ -33,13 +44,6 @@ export type Intent = {
   /** Listings of people who need a place (rather than places on offer). */
   seeker: boolean;
   matches: (listing: Listing) => boolean;
-  /**
-   * Shows exactly the listings of another page type at the same place, so it
-   * points its canonical there and never goes in a sitemap. `cityToo: false`
-   * keeps a city's own page self-canonical (e.g. /noida/room-partner, which
-   * already ranks).
-   */
-  canonicalTo?: { slug: IntentSlug; cityToo: boolean };
   /** One sentence on what the page lists, using the words people search with. */
   explain: (place: string) => string;
   /** For gender pages: whose listings they are. */
@@ -76,11 +80,11 @@ export const intents: Intent[] = [
   },
 ];
 
-// The same people as Flatmates, for searchers who say "room partner".
+// The same people as Flatmates, for searchers who say "room partner". Only the
+// national /room-partner page exists; /{place}/room-partner 301s to flatmates.
 export const roomPartner: Intent = {
   slug: "room-partner", label: "Room Partner", kind: "partner", noun: ["person looking for a room partner", "people looking for a room partner"], seeker: true,
   matches: isSeeker,
-  canonicalTo: { slug: "flatmates", cityToo: false },
   explain: (place) => `These are people looking for a room partner in ${place}: someone to share a room or a flat and split the rent with.`,
 };
 
@@ -120,17 +124,12 @@ export const variantIntents: Intent[] = [
     matches: (listing) => (isSeeker(listing) || isSharingOffer(listing)) && listing.genderPreference === "Male",
     explain: (place) => `These posts in ${place} want a male flatmate: boys and gents with a room to share, and men looking for one.`,
   },
-  {
-    slug: "roommate", label: "Roommates", kind: "variant", noun: ["person looking for a roommate", "people looking for a roommate"], seeker: true,
-    matches: isSeeker,
-    canonicalTo: { slug: "flatmates", cityToo: true },
-    explain: (place) => `These are people looking for a roommate in ${place}, to share a room or a flat.`,
-  },
 ];
 
-/** Every page type, in the order that decides which of two identical pages is indexed. */
-export const allIntents: Intent[] = [...intents, roomPartner, ...variantIntents];
+/** Every page type a city or place has (/{place}/{slug}). */
+export const allIntents: Intent[] = [...intents, ...variantIntents];
 
+/** A city or place page type by its URL segment. Room partner is national-only, so it isn't one. */
 export function getIntent(slug: string): Intent | undefined {
   return allIntents.find((intent) => intent.slug === slug);
 }
