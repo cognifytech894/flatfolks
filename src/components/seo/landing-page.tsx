@@ -191,14 +191,14 @@ function keywordDescription(intent: Intent, place: string, matches: Listing[]) {
   const range = rentRange(offers);
   const first = matches.length
     ? `${countOf(matches.length, intent.noun)} in ${place}${range ? `, ${range}/month` : ""}.`
-    : `${intent.label} in ${place}, posted by owners, tenants and flatmates.`;
+    : `Find ${intent.label.toLowerCase()} in ${place} on FlatFolks.`;
   const words = intent.gender ? genderWords[intent.gender].synonyms : undefined;
   return fitDescription(first, [
-    ...(words ? [`For ${words[0]}, ${words[1]} and ${words[2]} tenants only.`] : []),
-    "Posted by owners and tenants, not brokers.",
-    "See rent, deposit and photos.",
+    ...(words ? [`For ${words[0]}, ${words[1]} and ${words[2]} only.`] : []),
+    intent.seeker ? "See their budget and preferences." : "See rent, deposit and photos.",
+    "Posted directly, not by brokers.",
     "Free to post yours.",
-  ], "Contact owners directly, zero fees.");
+  ], intent.seeker ? "Contact them directly, zero fees." : "Contact owners directly, zero fees.");
 }
 
 /**
