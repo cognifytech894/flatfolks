@@ -17,13 +17,27 @@ export function xmlResponse(body: string) {
   });
 }
 
+/** One decimal, so arithmetic like 0.8 - 0.1 never prints as 0.7000000000000001. */
+export function formatPriority(priority: number) {
+  return (Math.round(priority * 10) / 10).toFixed(1);
+}
+
+// Pages whose content only changes with a deploy carry the date it last
+// changed in substance. Update a date here when you edit that page's copy.
+const staticPageDates: Record<string, string> = {
+  "/about": "2026-12-15",
+  "/contact": "2026-11-13",
+  "/privacy-policy": "2026-11-17",
+  "/terms": "2026-11-13",
+};
+
 export function urlset(entries: Entry[]) {
   const urls = entries.map((entry) => [
     "  <url>",
     `    <loc>${escapeXml(entry.path === "/" ? baseUrl : `${baseUrl}${entry.path}`)}</loc>`,
     entry.lastModified ? `    <lastmod>${entry.lastModified}</lastmod>` : "",
     entry.changeFrequency ? `    <changefreq>${entry.changeFrequency}</changefreq>` : "",
-    entry.priority !== undefined ? `    <priority>${entry.priority}</priority>` : "",
+    entry.priority !== undefined ? `    <priority>${formatPriority(entry.priority)}</priority>` : "",
     "  </url>",
   ].filter(Boolean).join("\n"));
   return `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>`;
@@ -38,7 +52,6 @@ export async function sitemapIndex() {
     const entries = await sitemapEntries(name, listings);
     if (!entries.length) continue;
     // The child's newest <lastmod>, so it only changes when that sitemap's content does.
-    // Pages carries no dates (its content changes with deploys), so it has none either.
     const newest = entries.map((entry) => entry.lastModified).filter(Boolean).sort().at(-1);
     items.push(`  <sitemap>\n    <loc>${baseUrl}/sitemap-${name}.xml</loc>${newest ? `\n    <lastmod>${newest}</lastmod>` : ""}\n  </sitemap>`);
   }
@@ -90,17 +103,18 @@ function withIntents(scope: Scope): Scope[] {
 }
 
 export async function sitemapEntries(name: SitemapName, preloaded?: Listing[]): Promise<Entry[]> {
+  const listings = preloaded ?? (await getListings());
   if (name === "pages") {
+    // Home and the national intent pages list live posts, so they change when the newest one does.
     return [
-      { path: "/", changeFrequency: "daily", priority: 1 },
-      ...[...intents, roomPartner].map((intent) => ({ path: `/${intent.slug}`, changeFrequency: "daily", priority: 0.9 })),
-      { path: "/about", changeFrequency: "monthly", priority: 0.3 },
-      { path: "/contact", changeFrequency: "yearly", priority: 0.2 },
-      { path: "/privacy-policy", changeFrequency: "yearly", priority: 0.1 },
-      { path: "/terms", changeFrequency: "yearly", priority: 0.1 },
+      { path: "/", lastModified: lastModified(listings.filter((listing) => inScope(listing, {}))), changeFrequency: "daily", priority: 1 },
+      ...[...intents, roomPartner].map((intent) => ({ path: `/${intent.slug}`, lastModified: lastModified(listings.filter((listing) => inScope(listing, { intent }))), changeFrequency: "daily", priority: 0.9 })),
+      { path: "/about", lastModified: staticPageDates["/about"], changeFrequency: "monthly", priority: 0.3 },
+      { path: "/contact", lastModified: staticPageDates["/contact"], changeFrequency: "yearly", priority: 0.2 },
+      { path: "/privacy-policy", lastModified: staticPageDates["/privacy-policy"], changeFrequency: "yearly", priority: 0.1 },
+      { path: "/terms", lastModified: staticPageDates["/terms"], changeFrequency: "yearly", priority: 0.1 },
     ];
   }
-  const listings = preloaded ?? (await getListings());
   if (name === "listings") {
     return listings.filter(isListingIndexable).map((listing) => ({ path: listingPath(listing), lastModified: listing.createdAt, changeFrequency: "weekly", priority: 0.6 }));
   }
