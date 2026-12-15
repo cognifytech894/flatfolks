@@ -1,6 +1,6 @@
 import { getListings, type Listing } from "@/lib/database";
 import { isListingIndexable } from "@/lib/seo/listing-page";
-import { allPlaceTrails, baseUrl, cities, inScope, intents, isScopeIndexable, listingPath, placePath, roomPartner, type Scope } from "@/lib/seo/listings";
+import { allIntents, allPlaceTrails, baseUrl, cities, inScope, intents, isScopeIndexable, listingPath, placePath, roomPartner, type Scope } from "@/lib/seo/listings";
 
 type Entry = { path: string; lastModified?: string; changeFrequency?: string; priority?: number };
 
@@ -98,8 +98,11 @@ function landingEntries(listings: Listing[], scopes: Scope[], priority: number):
     }));
 }
 
+// Every page type at a place: hub, core intents and the keyword pages of
+// src/seo/keywords.ts. isScopeIndexable leaves out the thin, duplicate and
+// canonicalised ones (roommate, and room-partner below city level).
 function withIntents(scope: Scope): Scope[] {
-  return [scope, ...intents.map((intent) => ({ ...scope, intent }))];
+  return [scope, ...allIntents.map((intent) => ({ ...scope, intent }))];
 }
 
 export async function sitemapEntries(name: SitemapName, preloaded?: Listing[]): Promise<Entry[]> {
@@ -118,7 +121,7 @@ export async function sitemapEntries(name: SitemapName, preloaded?: Listing[]): 
   if (name === "listings") {
     return listings.filter(isListingIndexable).map((listing) => ({ path: listingPath(listing), lastModified: listing.createdAt, changeFrequency: "weekly", priority: 0.6 }));
   }
-  if (name === "cities") return cities.flatMap((city) => landingEntries(listings, [...withIntents({ city }), { city, intent: roomPartner }], 0.9));
+  if (name === "cities") return cities.flatMap((city) => landingEntries(listings, withIntents({ city }), 0.9));
 
   const places = allPlaceTrails().filter(({ trail }) => (name === "localities" ? trail.length === 1 : trail.length > 1));
   return places.flatMap(({ city, trail }) => landingEntries(listings, withIntents({ city, trail }), name === "localities" ? 0.8 : 0.7));

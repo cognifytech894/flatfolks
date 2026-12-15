@@ -3,7 +3,7 @@
 //   npm run test:seo
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { allPlaceTrails, cities, isScopeIndexable } from "@/lib/seo/listings";
+import { allPlaceTrails, canonicalScope, cities, getIntent, isScopeIndexable } from "@/lib/seo/listings";
 import { sitemapEntries } from "@/lib/seo/sitemap";
 
 const city = (slug) => cities.find((c) => c.slug === slug);
@@ -42,5 +42,55 @@ describe("city pages in Google", () => {
   test("Noida listings stay on Noida's pages, never under Greater Noida", async () => {
     const paths = (await sitemapEntries("localities", [post("Sector 62, Noida"), post("Sector 62, Noida")])).map((entry) => entry.path);
     assert.ok(!paths.some((path) => path.startsWith("/greater-noida/noida/") || path === "/greater-noida/noida"));
+  });
+});
+
+describe("keyword pages (src/seo/keywords.ts)", () => {
+  const noida = () => city("noida");
+  const sector62 = () => noida().places.find((p) => p.slug === "sector-62");
+  const room = (extra = {}) => post("Sector 62, Noida", { propertyType: "Room", ...extra });
+
+  test("need MIN_LISTINGS_TO_INDEX (3) genuine listings", () => {
+    const scope = { city: noida(), intent: getIntent("girls-rooms") };
+    const two = [room({ genderPreference: "Female" }), room({ genderPreference: "Female" })];
+    assert.equal(isScopeIndexable(two, scope), false);
+    assert.equal(isScopeIndexable([...two, room({ genderPreference: "Female" }), room()], scope), true);
+  });
+
+  test("a page showing exactly an earlier page's listings is not indexed", () => {
+    // Every room here is also a sharing flat, so rooms-for-rent repeats /noida/sharing-flat.
+    const rooms = [room(), room(), room(), post("Sector 62, Noida", { propertyType: "Flat" })];
+    assert.equal(isScopeIndexable(rooms, { city: noida(), intent: getIntent("sharing-flat") }), true);
+    assert.equal(isScopeIndexable(rooms, { city: noida(), intent: getIntent("rooms-for-rent") }), false);
+  });
+
+  test("single-room and shared-room filter on room type", () => {
+    const rooms = [room({ roomType: "private" }), room({ roomType: "private" }), room({ roomType: "private" }), room({ roomType: "shared" })];
+    assert.equal(isScopeIndexable(rooms, { city: noida(), intent: getIntent("single-room") }), true);
+    assert.equal(isScopeIndexable(rooms, { city: noida(), intent: getIntent("shared-room") }), false);
+  });
+
+  test("roommate is canonical to flatmates everywhere; room-partner only below city level", () => {
+    const at = (trail, slug) => canonicalScope({ city: noida(), trail, intent: getIntent(slug) }).intent.slug;
+    assert.equal(at([], "roommate"), "flatmates");
+    assert.equal(at([sector62()], "roommate"), "flatmates");
+    assert.equal(at([], "room-partner"), "room-partner");
+    assert.equal(at([sector62()], "room-partner"), "flatmates");
+    const seekers = [1, 2, 3, 4].map(() => post("Sector 62, Noida", { listingKind: "flat-requirement" }));
+    assert.equal(isScopeIndexable(seekers, { city: noida(), intent: getIntent("roommate") }), false);
+  });
+
+  test("indexable keyword pages go in the sitemap, others don't", async () => {
+    const rooms = [1, 2, 3].map(() => room({ roomType: "private", genderPreference: "Female" }));
+    // A shared room too, so single-room isn't just a copy of sharing-flat.
+    const paths = (await sitemapEntries("cities", [...rooms, room({ roomType: "shared" }), post("Sector 62, Noida", { propertyType: "Flat" })])).map((entry) => entry.path);
+    assert.ok(paths.includes("/noida/single-room"));
+    assert.ok(!paths.includes("/noida/roommate"));
+    assert.ok(!paths.includes("/noida/shared-room"));
+  });
+
+  test("sitemap priorities print with one decimal", async () => {
+    const { urlset } = await import("@/lib/seo/sitemap");
+    assert.match(urlset([{ path: "/x", priority: 0.8 - 0.1 }]), /<priority>0\.7<\/priority>/);
   });
 });

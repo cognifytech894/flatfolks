@@ -6,7 +6,7 @@
 // in src/app/[city]/[...path] resolves any depth. Whether a page is indexed
 // depends on real inventory (see src/lib/seo/listings.ts).
 
-export type IntentSlug = "flats-for-rent" | "flatmates" | "sharing-flat" | "room-partner";
+export type { IntentSlug } from "@/seo/keywords";
 
 export type PlaceKind = "locality" | "society" | "avenue";
 
@@ -123,7 +123,7 @@ const noidaExtension: Place = {
     society("Techzone 4", { aliases: ["tech zone 4", "techzone iv"] }),
     society("Supertech Ecovillage", { aliases: ["supertech eco village", "ecovillage 1", "ecovillage 2", "ecovillage 3", "eco village 1", "eco village 2", "eco village 3"] }),
     // Landmarks and sectors rather than societies: their pages read "Gaur Chowk, Noida Extension".
-    { slug: "gaur-chowk", name: "Gaur Chowk", aliases: ["gaur chowk", "gaur city chowk", "char murti", "char murti chowk"] },
+    { slug: "gaur-chowk", name: "Gaur Chowk", aliases: ["gaur city chowk"] },
     { slug: "sector-16c", name: "Sector 16C", aliases: ["sector 16 c", "sec 16c", "sec 16 c"] },
     society("Galaxy Vega"),
     society("RG Luxury Homes"),

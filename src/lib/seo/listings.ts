@@ -1,35 +1,15 @@
 import type { Listing } from "@/lib/database";
 import { cities, childPlaces, resolvePlace, type City, type IntentSlug, type Place } from "@/lib/seo/locations";
+import { allIntents, intents, MIN_LISTINGS_TO_INDEX, type Intent } from "@/seo/keywords";
 
 export { siteUrl as baseUrl } from "@/lib/site-url";
 
-export type Intent = { slug: IntentSlug; label: string; matches: (listing: Listing) => boolean };
-
-const sharingWords = /\b(shar(e|ed|ing)|flatmates?|roommates?|room ?mates?|co-?living|rooms? (in|available))\b/i;
-
-function isOffer(listing: Listing) {
-  return listing.listingKind !== "flat-requirement";
-}
-
-export const intents: Intent[] = [
-  // A room in a shared flat: rooms and PGs, or any flat whose post says it's shared.
-  { slug: "sharing-flat", label: "Sharing Flat", matches: (listing) => isOffer(listing) && (listing.propertyType === "Room" || listing.propertyType === "PG" || sharingWords.test(`${listing.title} ${listing.description || ""}`)) },
-  { slug: "flats-for-rent", label: "Flats for Rent", matches: (listing) => isOffer(listing) && (listing.propertyType === "Flat" || listing.propertyType === "Apartment") },
-  // People who need a place and want to share it.
-  { slug: "flatmates", label: "Flatmates", matches: (listing) => listing.listingKind === "flat-requirement" },
-];
-
-// The same people as Flatmates, for searchers who say "room partner". Only a
-// national and a city-level page: not a hub section, footer column or locality page.
-export const roomPartner: Intent = { slug: "room-partner", label: "Room Partner", matches: (listing) => listing.listingKind === "flat-requirement" };
-
-export function getIntent(slug: string): Intent | undefined {
-  return intents.find((intent) => intent.slug === slug) || (slug === roomPartner.slug ? roomPartner : undefined);
-}
+export type { Intent } from "@/seo/keywords";
+export { allIntents, getIntent, intents, roomPartner, variantIntents } from "@/seo/keywords";
 
 /** Pages listing people who are looking for a place (rather than places on offer). */
 export function isSeekerIntent(intent: Intent | undefined): boolean {
-  return intent?.slug === "flatmates" || intent?.slug === "room-partner";
+  return Boolean(intent?.seeker);
 }
 
 /** The intent a listing is filed under in breadcrumbs. */
@@ -70,8 +50,17 @@ export function parseListingSlug(segment: string): string | undefined {
   return segment.match(/-([0-9a-f]{8})$/)?.[1];
 }
 
+// Matching an address against the place tree is the slow part of deciding
+// which pages are indexable (the sitemaps check every page type at every
+// place), and addresses repeat, so each is resolved once per process.
+const placeCache = new Map<string, ReturnType<typeof resolvePlace>>();
+
 export function placeOf(listing: Pick<Listing, "location">) {
-  return resolvePlace(listing.location);
+  if (!placeCache.has(listing.location)) {
+    if (placeCache.size > 5000) placeCache.clear();
+    placeCache.set(listing.location, resolvePlace(listing.location));
+  }
+  return placeCache.get(listing.location);
 }
 
 export function placePath(city: City, trail: Place[] = [], intent?: IntentSlug): string {
@@ -136,6 +125,8 @@ const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((
 export function isScopeIndexable(listings: Listing[], scope: Scope): boolean {
   const trail = scope.trail || [];
   const level = levelOf(trail);
+  if (canonicalScope(scope) !== scope) return false;
+  if (scope.intent && (scope.intent.kind === "variant" || scope.intent.kind === "gender")) return isVariantIndexable(listings, scope);
   if (!scope.intent && (trail.length ? trail[trail.length - 1].alwaysIndex : scope.city?.alwaysIndex)) return true;
   // A target city's own intent pages (/noida/flatmates) already rank; an empty spell mustn't drop them from the index.
   if (scope.intent && !trail.length && scope.city?.alwaysIndex) return true;
@@ -144,6 +135,43 @@ export function isScopeIndexable(listings: Listing[], scope: Scope): boolean {
   if (scope.intent && level !== "city" && ids.length < standaloneIntentMinimum && sameSet(ids, genuineIds(listings, { ...scope, intent: undefined }))) return false;
   if (level === "avenue" && sameSet(ids, genuineIds(listings, { ...scope, trail: trail.slice(0, -1) }))) return false;
   return true;
+}
+
+/**
+ * The page a scope's canonical points to: itself, or for a page type that
+ * shows exactly another's listings (roommate → flatmates), that page.
+ */
+export function canonicalScope(scope: Scope): Scope {
+  const target = scope.intent?.canonicalTo;
+  if (!target || !scope.city || (!target.cityToo && !scope.trail?.length)) return scope;
+  return { ...scope, intent: allIntents.find((intent) => intent.slug === target.slug) };
+}
+
+/**
+ * A keyword-variant page (rooms-for-rent, single-room, a gender page) is
+ * indexed with MIN_LISTINGS_TO_INDEX genuine listings, unless an indexable
+ * page that comes before it at the same place (its hub, or an earlier page
+ * type in allIntents) already shows exactly the same listings, or it's an
+ * avenue page that only repeats its society's.
+ */
+function isVariantIndexable(listings: Listing[], scope: Scope): boolean {
+  const ids = genuineIds(listings, scope);
+  if (ids.length < MIN_LISTINGS_TO_INDEX) return false;
+  const trail = scope.trail || [];
+  if (scope.city && trail.length && ids.length < standaloneIntentMinimum && sameSet(ids, genuineIds(listings, { ...scope, intent: undefined }))) return false;
+  for (const other of allIntents) {
+    if (other === scope.intent) break;
+    const earlier = { ...scope, intent: other };
+    if (canonicalScope(earlier) !== earlier) continue;
+    if (sameSet(ids, genuineIds(listings, earlier)) && isScopeIndexable(listings, earlier)) return false;
+  }
+  if (levelOf(trail) === "avenue" && sameSet(ids, genuineIds(listings, { ...scope, trail: trail.slice(0, -1) }))) return false;
+  return true;
+}
+
+/** Genuine listings on a page, the count its indexing is decided on. */
+export function genuineCount(listings: Listing[], scope: Scope): number {
+  return genuineIds(listings, scope).length;
 }
 
 /** Child places with their live-listing counts, places with listings first. */

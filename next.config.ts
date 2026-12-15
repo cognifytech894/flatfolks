@@ -19,6 +19,8 @@ const removedGuides: Record<string, string> = {
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Place blurbs are read from disk at request time (src/lib/seo/place-content.ts).
+  outputFileTracingIncludes: { "/**": ["./content/places/**/*.md"] },
   allowedDevOrigins: ["192.168.3.13"],
   // The image resizer (/_next/image) only takes our own photos: uploads in this
   // project's bucket, and the Unsplash stock photos of the sample listings.

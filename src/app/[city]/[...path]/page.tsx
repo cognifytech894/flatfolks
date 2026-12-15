@@ -18,7 +18,7 @@ type Resolved = { kind: "landing"; scope: Scope } | { kind: "listing"; listing: 
 
 // One route for every depth of the place tree:
 //   /{city}/{place...}                 place hub
-//   /{city}/{place...}/{intent}        intent page (or /{city}/{intent})
+//   /{city}/{place...}/{intent}        intent or keyword page (or /{city}/{intent}), e.g. .../girls-rooms
 //   /{city}/{place...}/{listing-slug}  listing (slug ends in the id's last 8 chars)
 async function resolve(params: Props["params"]): Promise<Resolved | undefined> {
   const { city: citySlug, path } = await params;
@@ -28,9 +28,9 @@ async function resolve(params: Props["params"]): Promise<Resolved | undefined> {
   const rest = path.slice(trail.length);
   if (rest.length === 0) return { kind: "landing", scope: { city, trail } };
   if (rest.length > 1) return undefined;
+  // Every page type exists at every level (src/seo/keywords.ts); anything else that isn't a listing is a 404.
   const intent = getIntent(rest[0]);
-  // Room Partner pages exist for whole cities only.
-  if (intent && !(intent.slug === "room-partner" && trail.length)) return { kind: "landing", scope: { city, trail, intent } };
+  if (intent) return { kind: "landing", scope: { city, trail, intent } };
   const suffix = parseListingSlug(rest[0]);
   const listing = suffix ? await getListingByIdSuffix(suffix) : undefined;
   return listing ? { kind: "listing", listing, requestedPath: `/${citySlug}/${path.join("/")}` } : undefined;
