@@ -32,11 +32,13 @@ export type ListingDetailProps = {
   isLoggedIn: boolean;
   url: string;
   crumbs: Crumb[];
-  /** Descriptive links back up the hierarchy: society, intent page, area. */
+  /** Similar live listings. */
   related: Listing[];
+  /** The place pages this listing appears on: "Sharing Flat in Gaur City 2", "Girls Rooms for Rent in Gaur City 2". */
+  links?: [label: string, href: string][];
 };
 
-export function ListingDetail({ listing: original, isLoggedIn, url, crumbs, related: relatedPosts }: ListingDetailProps) {
+export function ListingDetail({ listing: original, isLoggedIn, url, crumbs, related: relatedPosts, links = [] }: ListingDetailProps) {
   // Signed-out visitors see the place and its details, never the poster's
   // name, photo, gender or phone (see src/lib/visitor.ts).
   const listing = isLoggedIn ? original : withoutOwnerDetails(original);
@@ -231,6 +233,15 @@ export function ListingDetail({ listing: original, isLoggedIn, url, crumbs, rela
             </div>
           </div>
 
+
+          {links.length > 0 && (
+            <nav aria-label="More like this" className="mt-10">
+              <h2 className="text-xl font-semibold text-stone-900">More like this</h2>
+              <ul className="mt-3 flex flex-wrap gap-2">
+                {links.map(([text, href]) => <li key={href}><Link href={href} className="inline-flex min-h-11 items-center rounded-full border border-stone-200 bg-white px-4 py-2 text-sm text-stone-700 hover:border-brand-300 hover:text-brand-700">{text}</Link></li>)}
+              </ul>
+            </nav>
+          )}
 
           {related.length > 0 && (
             <section className="mt-10">

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { Crumb } from "@/components/seo/breadcrumbs";
 import type { Listing } from "@/lib/database";
-import { baseUrl, inScope, isGenuine, isLive, listingPath, placeOf, placePath, primaryIntent } from "@/lib/seo/listings";
+import { allIntents, baseUrl, canonicalScope, inScope, isGenuine, isLive, listingPath, placeOf, placePath, primaryIntent } from "@/lib/seo/listings";
 import { placeLabel } from "@/lib/seo/locations";
 import { isUnindexedCity } from "@/data/priority-locations";
 import { flatConfigurationLabel, listingAmenities, tenantPreferenceLabel } from "@/data/listing-attributes";
@@ -183,5 +183,19 @@ export function listingContext(listing: Listing, all: Listing[]) {
     for (const other of others) if (related.length < 6 && !related.includes(other) && inScope(other, scope)) related.push(other);
   }
 
-  return { path, url: `${baseUrl}${path}`, crumbs, related };
+  // "Sharing Flat in Gaur City 2", "Girls Rooms for Rent in Gaur City 2"…: the
+  // page types this listing appears on, at its own place and the one above.
+  const links: [string, string][] = [];
+  if (place) {
+    for (let depth = place.trail.length; depth >= Math.max(0, place.trail.length - 1); depth--) {
+      const trail = place.trail.slice(0, depth);
+      for (const item of allIntents) {
+        const scope = { city: place.city, trail, intent: item };
+        if (item.kind === "partner" || canonicalScope(scope) !== scope || !item.matches(listing)) continue;
+        links.push([`${item.label} in ${placeLabel(place.city, trail)}`, placePath(place.city, trail, item.slug)]);
+      }
+    }
+  }
+
+  return { path, url: `${baseUrl}${path}`, crumbs, related, links: links.slice(0, 8) };
 }
