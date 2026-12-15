@@ -6,7 +6,7 @@
 // in src/app/[city]/[...path] resolves any depth. Whether a page is indexed
 // depends on real inventory (see src/lib/seo/listings.ts).
 
-export type IntentSlug = "flats-for-rent" | "flatmates" | "sharing-flat" | "room-partner";
+export type { IntentSlug } from "@/seo/keywords";
 
 export type PlaceKind = "locality" | "society" | "avenue";
 
@@ -27,16 +27,8 @@ export type Place = {
   globalAliases?: string[];
   /** Short area name appended to titles of places below this one, e.g. "Greater Noida West". */
   areaName?: string;
-  /** Hub page is indexed even before it has listings (it carries enough original copy). */
-  alwaysIndex?: boolean;
-  /**
-   * A page that covers whole cities rather than a spot inside its parent:
-   * listings from its parent city and these cities all appear on it. It's
-   * never matched from a listing's address (listings keep their own city).
-   */
-  coversCities?: string[];
-  /** Hand-picked hub-page metadata for the highest-priority places. */
-  seo?: { h1?: string; title?: string; description?: string };
+  /** Hand-picked hub-page meta description for the highest-priority places. */
+  seo?: { description?: string };
   children?: Place[];
 };
 
@@ -45,8 +37,6 @@ export type City = {
   name: string;
   state: string;
   aliases: string[];
-  /** City page is indexed even before it has listings. Other city pages wait for their first one. */
-  alwaysIndex?: boolean;
   places: Place[];
 };
 
@@ -88,15 +78,14 @@ const noidaExtension: Place = {
   displayName: "Greater Noida West (Noida Extension)",
   areaName: "Greater Noida West",
   aliases: ["greater noida west", "gr noida west", "noida extn", "gaur city"],
-  alwaysIndex: true,
   children: [
-    gaurCity("Gaur City 1", ["6th", "7th"], {
+    gaurCity("Gaur City 1", ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th"], {
       aliases: ["gaur city i", "gaur city one"],
-      seo: { h1: "Flats & Flatmates in Gaur City 1", title: "Flats & Flatmates in Gaur City 1, Greater Noida West", description: "Find flats, flatmates and sharing flats in Gaur City 1, Greater Noida West. Browse available rooms and rental flats on FlatFolks." },
+      seo: { description: "Find flats, flatmates and sharing flats in Gaur City 1, Greater Noida West. Browse available rooms and rental flats on FlatFolks." },
     }),
-    gaurCity("Gaur City 2", ["10th", "11th", "12th", "14th", "16th"], {
+    gaurCity("Gaur City 2", ["10th", "11th", "12th", "13th", "14th", "15th", "16th"], {
       aliases: ["gaur city ii", "gaur city two"],
-      seo: { h1: "Flats & Flatmates in Gaur City 2", title: "Flats & Flatmates in Gaur City 2, Greater Noida West", description: "Find flats, flatmates and sharing flats in Gaur City 2, Greater Noida West. Explore available rooms and rental flats on FlatFolks." },
+      seo: { description: "Find flats, flatmates and sharing flats in Gaur City 2, Greater Noida West. Explore available rooms and rental flats on FlatFolks." },
     }),
     society("Mahagun Mywoods", { aliases: ["mahagun my woods", "mywoods"] }),
     society("Nirala Estate"),
@@ -127,6 +116,10 @@ const noidaExtension: Place = {
     society("Mahagun Mywoods Phase 2", { aliases: ["mahagun my woods phase 2", "mywoods phase 2", "mahagun mywoods 2"] }),
     society("SKA Divino"),
     society("Techzone 4", { aliases: ["tech zone 4", "techzone iv"] }),
+    society("Supertech Ecovillage", { aliases: ["supertech eco village", "ecovillage 1", "ecovillage 2", "ecovillage 3", "eco village 1", "eco village 2", "eco village 3"] }),
+    // Landmarks and sectors rather than societies: their pages read "Gaur Chowk, Noida Extension".
+    { slug: "gaur-chowk", name: "Gaur Chowk", aliases: ["gaur city chowk"] },
+    { slug: "sector-16c", name: "Sector 16C", aliases: ["sector 16 c", "sec 16c", "sec 16 c"] },
     society("Galaxy Vega"),
     society("RG Luxury Homes"),
     society("La Residentia"),
@@ -138,14 +131,19 @@ export const cities: City[] = [
     slug: "noida",
     name: "Noida",
     state: "Uttar Pradesh",
-    aliases: ["noida"],
+    // Jaypee Wish Town addresses often leave out "Noida".
+    aliases: ["noida", "jaypee wish town", "wish town"],
     places: [
       sector(62),
       sector(18),
       sector(137),
+      sector(63),
+      sector(73),
       sector(75),
       sector(76),
       sector(78),
+      sector(104),
+      { ...sector(134), globalAliases: ["jaypee klassic", "jaypee kosmos", "klassic jaypee"] },
       sector(150),
       sector(143),
       sector(135),
@@ -156,8 +154,6 @@ export const cities: City[] = [
     name: "Greater Noida",
     state: "Uttar Pradesh",
     aliases: ["greater noida", "greater noida west", "noida extension", "gr noida"],
-    // Parent of Greater Noida West, the main market, so it stays indexed.
-    alwaysIndex: true,
     places: [
       noidaExtension,
       { slug: "knowledge-park", name: "Knowledge Park", aliases: ["knowledge park 1", "knowledge park 2", "knowledge park 3", "knowledge park i", "knowledge park ii", "knowledge park iii"] },
@@ -167,20 +163,6 @@ export const cities: City[] = [
       { slug: "beta-1", name: "Beta 1", aliases: ["beta i"] },
       { slug: "beta-2", name: "Beta 2", aliases: ["beta ii"] },
       { slug: "techzone", name: "Techzone", aliases: ["tech zone"] },
-      // /greater-noida/noida: Noida and Greater Noida together, for people
-      // searching across both.
-      {
-        slug: "noida",
-        name: "Noida",
-        displayName: "Noida & Greater Noida",
-        coversCities: ["noida"],
-        alwaysIndex: true,
-        seo: {
-          h1: "Rooms & Flatmates in Noida & Greater Noida",
-          title: "Rooms & Flatmates in Noida & Greater Noida",
-          description: "Rooms, flatmates and sharing flats across Noida and Greater Noida, including Greater Noida West (Noida Extension). Posted directly by owners and tenants, with no brokerage.",
-        },
-      },
     ],
   },
   {
@@ -284,6 +266,17 @@ export const cities: City[] = [
   },
 ];
 
+// A city can never sit inside another city's tree: /greater-noida/noida once
+// did, and split Noida's pages in two. Fails the build if one is added again.
+const citySlugs = new Set(cities.map((city) => city.slug));
+(function assertNoCityAsPlace() {
+  const visit = (city: City, places: Place[]) => places.forEach((place) => {
+    if (citySlugs.has(place.slug)) throw new Error(`locations.ts: "${place.slug}" is a city, so it can't be a place under ${city.name}.`);
+    visit(city, place.children || []);
+  });
+  cities.forEach((city) => visit(city, city.places));
+})();
+
 export function getCity(slug: string): City | undefined {
   return cities.find((city) => city.slug === slug);
 }
@@ -341,7 +334,6 @@ export function resolvePlace(location: string): { city: City; trail: Place[] } |
   let best: { city: City; trail: Place[]; score: number } | undefined;
   const visit = (city: City, trail: Place[]) => {
     for (const place of childPlaces(city, trail)) {
-      if (place.coversCities) continue;
       const path = [...trail, place];
       const length = longestMention(haystack, place.needsCity ? place.globalAliases || [] : phrasesOf(place));
       const score = length ? path.length * 1000 + length : 0;
@@ -362,7 +354,6 @@ export function resolvePlace(location: string): { city: City; trail: Place[] } |
   //    that only make sense once their parent is known.
   for (;;) {
     const candidates = childPlaces(found.city, found.trail)
-      .filter((place) => !place.coversCities)
       .map((place) => ({ place, length: longestMention(haystack, phrasesOf(place)) }))
       .filter(({ length }) => length > 0)
       .sort((a, b) => b.length - a.length);

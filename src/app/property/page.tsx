@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Camera, CheckCircle2, Loader2, MapPin, Phone, X } from "lucide-react";
 import { BackLink } from "@/components/ui/back-link";
 import { countPlaces, searchLocations } from "@/data/indian-cities";
+import { resolvePlace } from "@/lib/seo/locations";
 import { compressImageFile } from "@/lib/compress-image";
 import { PreferencesField } from "@/components/listing/preferences-field";
 import { furnishingOptions, nearbyMetroMaxLength, type Furnishing } from "@/data/furnishing";
@@ -200,6 +201,11 @@ function PostListing() {
     </label>
   );
 
+  // A location with no city in it ("Sector 134") can't be filed under a city
+  // page. Only a hint: posts outside the cities FlatFolks covers are fine.
+  const typedLocation = [form.society.trim(), form.location.trim()].filter(Boolean).join(", ");
+  const needsCityName = form.location.trim().length >= 3 && !showLocationSuggestions && !resolvePlace(typedLocation) && /\b(sec(tor)?|society|tower|avenue|phase|block)\b/i.test(typedLocation);
+
   const locationField = (
     <label className={labelClass}>
       Location
@@ -235,7 +241,7 @@ function PostListing() {
           </div>
         )}
       </div>
-      {fieldError("location")}
+      {fieldError("location") || (needsCityName && <p className="mt-1.5 text-sm text-amber-800">Add the city too, like &ldquo;{form.location.trim()}, Noida&rdquo;, so your post shows on that city&apos;s pages.</p>)}
     </label>
   );
 

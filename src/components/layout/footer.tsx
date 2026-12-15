@@ -1,8 +1,11 @@
 import Link from "next/link";
+import { unstable_cache } from "next/cache";
+import { getListings, type Listing } from "@/lib/database";
+import { popularSearches } from "@/lib/seo/popular";
 import { ArrowRight, Mail, MapPin, ShieldCheck } from "lucide-react";
 import { FlatFolksLogo } from "@/components/ui/flatfolks-logo";
 import { contactAddress, contactEmail, socialLinks } from "@/data/contact";
-import { getIntent, placePath } from "@/lib/seo/listings";
+import { getIntent, pageExists, placePath } from "@/lib/seo/listings";
 import { getCity, placeLabel, type City, type IntentSlug, type Place } from "@/lib/seo/locations";
 import { FooterCityColumns, FooterOtherCities, type FooterColumn, type FooterLink, type FooterVariant } from "@/components/layout/footer-city-links";
 
@@ -26,33 +29,58 @@ const everyCityColumns: FooterColumn[] = intentColumns.map((column) => ({
 // A city's (or Greater Noida West's) own pages: that place, then its first
 // areas in the order locations.ts lists them (most important first).
 const AREAS_PER_COLUMN = 6;
-function placeColumns(city: City, trail: Place[], name: string, areas: Place[]): FooterColumn[] {
-  return intentColumns.map((column) => ({
-    title: column.title,
-    links: [
-      [`${intentLabel(column.slug)} in ${name}`, placePath(city, trail, column.slug)] as FooterLink,
-      ...areas.slice(0, AREAS_PER_COLUMN).map((area) => [`${intentLabel(column.slug)} in ${placeLabel(city, [...trail, area])}`, placePath(city, [...trail, area], column.slug)] as FooterLink),
-    ],
-  }));
+// Only pages that exist (an area's intent page needs a listing, see pageExists).
+function placeColumns(listings: Listing[], city: City, trail: Place[], name: string, areas: Place[]): FooterColumn[] {
+  return intentColumns.map((column) => {
+    const intent = getIntent(column.slug)!;
+    return {
+      title: column.title,
+      links: [
+        ...(pageExists(listings, { city, trail, intent }) ? [[`${intentLabel(column.slug)} in ${name}`, placePath(city, trail, column.slug)] as FooterLink] : []),
+        ...areas.filter((area) => pageExists(listings, { city, trail: [...trail, area], intent })).slice(0, AREAS_PER_COLUMN)
+          .map((area) => [`${intentLabel(column.slug)} in ${placeLabel(city, [...trail, area])}`, placePath(city, [...trail, area], column.slug)] as FooterLink),
+      ],
+    };
+  }).filter((column) => column.links.length);
 }
 const otherCities = (current: City): FooterLink[] => footerCities.filter((city) => city !== current).map((city) => [city.name, placePath(city)]);
 
 const greaterNoida = getCity("greater-noida")!;
 const noidaExtension = greaterNoida.places.find((place) => place.slug === "noida-extension")!;
-const cityVariants: FooterVariant[] = [
-  ...footerCities.map((city) => ({ path: placePath(city), columns: placeColumns(city, [], city.name, city.places), others: otherCities(city) })),
-  {
-    path: placePath(greaterNoida, [noidaExtension]),
-    columns: placeColumns(greaterNoida, [noidaExtension], "Greater Noida West", noidaExtension.children || []),
-    others: otherCities(greaterNoida),
-  },
-];
+
+// The listings behind the "Popular" column, shared by every page for ten
+// minutes so the footer doesn't add a database query to each request.
+const footerListings = unstable_cache(() => getListings(), ["footer-listings"], { revalidate: 600 });
+const POPULAR_PER_COLUMN = 8;
+
+/** A "Popular in …" column of indexable keyword pages, most listings first; none while there are none. */
+function popularColumn(title: string, links: { label: string; href: string }[]): FooterColumn[] {
+  return links.length ? [{ title, links: links.map((item) => [item.label, item.href] as FooterLink) }] : [];
+}
+
+async function footerVariants(): Promise<{ fallback: FooterColumn[]; variants: FooterVariant[] }> {
+  const listings = await footerListings().catch(() => []);
+  const popularIn = (city: City, trail: Place[] = []) => popularSearches(listings, city, trail, POPULAR_PER_COLUMN);
+  const everywhere = footerCities.flatMap((city) => popularIn(city)).sort((a, b) => b.count - a.count).slice(0, POPULAR_PER_COLUMN);
+  return {
+    fallback: [...everyCityColumns, ...popularColumn("Popular searches", everywhere)],
+    variants: [
+      ...footerCities.map((city) => ({ path: placePath(city), columns: [...placeColumns(listings, city, [], city.name, city.places), ...popularColumn(`Popular in ${city.name}`, popularIn(city))], others: otherCities(city) })),
+      {
+        path: placePath(greaterNoida, [noidaExtension]),
+        columns: [...placeColumns(listings, greaterNoida, [noidaExtension], "Greater Noida West", noidaExtension.children || []), ...popularColumn("Popular in Greater Noida West", popularIn(greaterNoida, [noidaExtension]))],
+        others: otherCities(greaterNoida),
+      },
+    ],
+  };
+}
 
 const aboutLinks = [
   ["Company", "/about"],
   ["Terms & Conditions", "/terms"],
   ["Privacy Policy", "/privacy-policy"],
   ["Contact", "/contact"],
+  ["Rent Receipt Generator", "/rent-receipt-generator"],
 ] as const;
 
 // Outline glyphs drawn inline (the icon set has no brand logos).
@@ -70,7 +98,8 @@ const socialIcons: Record<(typeof socialLinks)[number]["name"], React.ReactNode>
 const heading = "mb-4 font-display text-base font-bold text-white";
 const link = "inline-block py-1 text-sm text-brand-100/80 transition hover:text-white hover:underline";
 
-export function Footer() {
+export async function Footer() {
+  const { fallback, variants: cityVariants } = await footerVariants();
   return (
     <footer className="text-brand-100">
       {/* Wavy top edge, drawn over the page background (cream) above the green. */}
@@ -97,7 +126,7 @@ export function Footer() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-3 lg:grid-cols-[1.4fr_repeat(4,minmax(0,1fr))]">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-3 lg:grid-cols-[1.4fr_repeat(5,minmax(0,1fr))]">
           <div className="col-span-2 md:col-span-3 lg:col-span-1">
             <FlatFolksLogo onDark />
             <p className="mt-4 flex max-w-xs gap-2 text-sm leading-6 text-brand-100/80"><MapPin className="mt-1 h-4 w-4 shrink-0" />{contactAddress}</p>
@@ -123,13 +152,13 @@ export function Footer() {
               {aboutLinks.map(([label, href]) => <li key={href}><Link href={href} className={link}>{label}</Link></li>)}
             </ul>
           </nav>
-          <FooterCityColumns fallback={everyCityColumns} variants={cityVariants} />
+          <FooterCityColumns fallback={fallback} variants={cityVariants} />
         </div>
 
         <FooterOtherCities variants={cityVariants} />
 
         <div className="flex flex-col gap-3 border-t border-white/10 pt-6 text-xs text-brand-100/70 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} FlatFolks (Flat Folks). All rights reserved.</p>
+          <p>© {new Date().getFullYear()} FlatFolks (Flat Folks), flatfolks.in. All rights reserved.</p>
           <p>Made with care in India.</p>
         </div>
       </div></div>

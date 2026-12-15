@@ -19,6 +19,8 @@ const removedGuides: Record<string, string> = {
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Place blurbs are read from disk at request time (src/lib/seo/place-content.ts).
+  outputFileTracingIncludes: { "/**": ["./content/places/**/*.md"] },
   allowedDevOrigins: ["192.168.3.13"],
   // The image resizer (/_next/image) only takes our own photos: uploads in this
   // project's bucket, and the Unsplash stock photos of the sample listings.
@@ -69,6 +71,10 @@ const nextConfig: NextConfig = {
       // /gurgaon is the canonical city section; Gurugram URLs are permanent aliases.
       { source: "/gurugram", destination: "/gurgaon", permanent: true },
       { source: "/gurugram/:path*", destination: "/gurgaon/:path*", permanent: true },
+      // The combined "Noida & Greater Noida" page was folded into Noida's own
+      // pages, which target the same searches.
+      { source: "/greater-noida/noida", destination: "/noida", statusCode: 301 },
+      { source: "/greater-noida/noida/:path*", destination: "/noida/:path*", statusCode: 301 },
       // The blog and its guides were removed. Each city guide sends its readers
       // to the live listings for that city; anything else goes home.
       ...Object.entries(removedGuides).map(([slug, destination]) => ({ source: `/blog/${slug}`, destination, permanent: true })),

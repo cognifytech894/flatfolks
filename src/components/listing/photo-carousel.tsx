@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, Loader2, Maximize2, X } from "lucide-react";
 
+/** `title` names what the photos show; each photo's alt text is "{title} – photo {n}". */
 export function PhotoCarousel({ photos, title }: { photos: string[]; title: string }) {
   const [index, setIndex] = useState(0);
   const [viewing, setViewing] = useState(false);
@@ -44,7 +45,7 @@ export function PhotoCarousel({ photos, title }: { photos: string[]; title: stri
     <div className="relative h-80 overflow-hidden rounded-[1.5rem] bg-stone-900 sm:h-[26rem]">
       <Image src={photos[index]} alt="" aria-hidden fill className="scale-110 object-cover opacity-60 blur-2xl" sizes="(max-width: 1024px) 100vw, 800px" />
       <button type="button" onClick={() => setViewing(true)} aria-label="View photo full screen" className="absolute inset-0 cursor-zoom-in">
-        <Image src={photos[index]} alt={`${title} photo ${index + 1}`} fill preload className="object-contain" sizes="(max-width: 1024px) 100vw, 800px" />
+        <Image src={photos[index]} alt={`${title} – photo ${index + 1}`} fill preload className="object-contain" sizes="(max-width: 1024px) 100vw, 800px" />
       </button>
       <span aria-hidden className="pointer-events-none absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-black/45 text-white"><Maximize2 className="h-4 w-4" /></span>
       {arrows("h-9 w-9")}
@@ -59,7 +60,7 @@ export function PhotoCarousel({ photos, title }: { photos: string[]; title: stri
       {viewing && (
         <div role="dialog" aria-modal="true" aria-label={`${title} photos`} onClick={() => setViewing(false)} className="fixed inset-0 z-[70] bg-black">
           {loadedSrc !== photos[index] && <Loader2 aria-hidden className="absolute left-1/2 top-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2 animate-spin text-white/70" />}
-          <Image key={photos[index]} src={photos[index]} alt={`${title} photo ${index + 1}`} fill onLoad={() => setLoadedSrc(photos[index])} className="object-contain p-4 sm:p-10" sizes="100vw" />
+          <Image key={photos[index]} src={photos[index]} alt={`${title} – photo ${index + 1}`} fill onLoad={() => setLoadedSrc(photos[index])} className="object-contain p-4 sm:p-10" sizes="100vw" />
           <button type="button" onClick={() => setViewing(false)} aria-label="Close" className="absolute right-4 top-4 grid h-11 w-11 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25"><X className="h-5 w-5" /></button>
           {photos.length > 1 && <p className="absolute left-1/2 top-5 -translate-x-1/2 rounded-full bg-white/15 px-3 py-1 text-sm font-medium text-white">{index + 1} / {photos.length}</p>}
           {arrows("h-11 w-11")}

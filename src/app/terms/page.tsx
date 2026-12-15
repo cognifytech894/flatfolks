@@ -6,7 +6,7 @@ import { siteUrl as baseUrl } from "@/lib/site-url";
 
 export const metadata: Metadata = {
   title: "FlatFolks Terms of Use",
-  description: "The terms that apply when you use FlatFolks to find or list rooms, flats and flatmates.",
+  description: "The terms that apply when you use FlatFolks to find or list rooms, flats and flatmates: what you can post, contacting people, safety and your account.",
   alternates: { canonical: `${baseUrl}/terms` },
   openGraph: { title: "FlatFolks Terms of Use", type: "website", siteName: "FlatFolks", url: `${baseUrl}/terms` },
 };

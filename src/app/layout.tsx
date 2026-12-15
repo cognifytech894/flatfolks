@@ -15,11 +15,12 @@ const GA_MEASUREMENT_ID = "G-VN0CYSJ8R4";
 
 export const metadata: Metadata = {
   metadataBase: new URL(baseUrl),
-  title: { default: "Roommate Website for Flats and Flatmates in Noida", template: "%s" },
+  // The home page's title (it sets none of its own).
+  title: { default: "FlatFolks – Rooms, Flats & Flatmates in Delhi NCR", template: "%s" },
   description: "FlatFolks (Flat Folks) helps you find rooms, flatmates, and shared accommodations, with direct contact with owners.",
   openGraph: {
-    title: "Roommate Website for Flats and Flatmates in Noida",
-    description: "Find rooms and compatible flatmates, and contact owners directly.",
+    title: "FlatFolks – Rooms, Flats & Flatmates in Delhi NCR",
+    description: "Find rooms, sharing flats and flatmates in Noida, Greater Noida, Delhi, Gurgaon & Jaipur. Free to list, contact owners directly, zero fees.",
     type: "website",
     siteName: "FlatFolks",
     locale: "en_IN",
@@ -27,7 +28,16 @@ export const metadata: Metadata = {
     // report the homepage as their og:url.
   },
   twitter: { card: "summary_large_image" },
+  verification: siteVerification(),
 };
+
+// Search Console and Bing Webmaster ownership tags, rendered only when their env var is set.
+function siteVerification(): Metadata["verification"] {
+  const google = process.env.NEXT_PUBLIC_GSC_VERIFICATION?.trim();
+  const bing = process.env.NEXT_PUBLIC_BING_VERIFICATION?.trim();
+  if (!google && !bing) return undefined;
+  return { ...(google ? { google } : {}), ...(bing ? { other: { "msvalidate.01": bing } } : {}) };
+}
 
 // The site only ships a light theme; without this, some browsers apply an
 // automatic dark-mode heuristic that double-inverts sections already styled

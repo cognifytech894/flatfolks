@@ -54,16 +54,20 @@ function isNewListing(createdAt: string | undefined) {
   return Date.now() - posted < NEW_LISTING_DAYS * 24 * 60 * 60 * 1000;
 }
 
-// Kept under ~130 characters so search results show it whole.
-const description = "Find flats, rooms and flatmates in Noida with FlatFolks (Flat Folks), a roommate website with no brokerage. Contact owners and tenants directly.";
+// Covers every city, so the home page doesn't compete with /noida for Noida searches.
+const description = "Find rooms, sharing flats and flatmates in Noida, Greater Noida, Delhi, Gurgaon & Jaipur. Free to list, contact owners directly, zero fees.";
+
+const homeTitle = "FlatFolks – Rooms, Flats & Flatmates in Delhi NCR";
 
 // No `title` here on purpose: it inherits the root layout's `default` title.
-// Titles never carry the site name ("| FlatFolks"): search results show the
-// page's own title only (layout template "%s").
+// Each page writes its whole title (layout template "%s"); the brand goes in
+// only where a page puts it there.
 export const metadata: Metadata = {
   description,
   alternates: { canonical: baseUrl },
-  openGraph: { description, url: baseUrl },
+  // openGraph and twitter replace the layout's whole objects, so the title is repeated here.
+  openGraph: { title: homeTitle, description, url: baseUrl, type: "website", siteName: "FlatFolks", locale: "en_IN" },
+  twitter: { card: "summary_large_image", title: homeTitle, description },
 };
 
 // The "Find Your Ideal Flatmate" + "What people say" row is switched off for now; set to true to bring it back.
@@ -79,8 +83,8 @@ export default async function Home() {
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
-      { "@type": "Organization", name: "FlatFolks", alternateName: ["Flat Folks", "FlatFolk", "Flatfolks India"], url: baseUrl, logo: { "@type": "ImageObject", url: `${baseUrl}/icon`, width: 512, height: 512 }, sameAs: socialLinks.map((link) => link.href) },
-      { "@type": "WebSite", name: "FlatFolks", alternateName: ["Flat Folks", "FlatFolk"], url: baseUrl },
+      { "@type": "Organization", name: "FlatFolks", alternateName: ["Flat Folks", "flatfolks.in", "FlatFolk", "Flatfolks India"], url: baseUrl, address: { "@type": "PostalAddress", streetAddress: "Radicon Vedantam, Sector 16C, Gaur City 2", addressLocality: "Greater Noida", addressRegion: "Uttar Pradesh", postalCode: "201009", addressCountry: "IN" }, logo: { "@type": "ImageObject", url: `${baseUrl}/icon`, width: 512, height: 512 }, sameAs: socialLinks.map((link) => link.href) },
+      { "@type": "WebSite", name: "FlatFolks", alternateName: ["Flat Folks", "flatfolks.in", "FlatFolk"], url: baseUrl },
     ],
   };
   return (

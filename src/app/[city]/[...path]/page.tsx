@@ -6,7 +6,7 @@ import { ListingUnavailable } from "@/components/listing/listing-unavailable";
 import { LandingPage, landingMetadata, pickFilters } from "@/components/seo/landing-page";
 import { getListingByIdSuffix, getListings, recordListingView, type Listing } from "@/lib/database";
 import { shouldCountView } from "@/lib/listing-views";
-import { getIntent, listingPath, parseListingSlug, type Scope } from "@/lib/seo/listings";
+import { getIntent, listingPath, pageExists, parseListingSlug, type Scope } from "@/lib/seo/listings";
 import { listingContext, listingMetadata } from "@/lib/seo/listing-page";
 import { getCity, walkPlaces } from "@/lib/seo/locations";
 
@@ -18,7 +18,7 @@ type Resolved = { kind: "landing"; scope: Scope } | { kind: "listing"; listing: 
 
 // One route for every depth of the place tree:
 //   /{city}/{place...}                 place hub
-//   /{city}/{place...}/{intent}        intent page (or /{city}/{intent})
+//   /{city}/{place...}/{intent}        intent or keyword page (or /{city}/{intent}), e.g. .../girls-rooms
 //   /{city}/{place...}/{listing-slug}  listing (slug ends in the id's last 8 chars)
 async function resolve(params: Props["params"]): Promise<Resolved | undefined> {
   const { city: citySlug, path } = await params;
@@ -28,9 +28,13 @@ async function resolve(params: Props["params"]): Promise<Resolved | undefined> {
   const rest = path.slice(trail.length);
   if (rest.length === 0) return { kind: "landing", scope: { city, trail } };
   if (rest.length > 1) return undefined;
+  // Page types (src/seo/keywords.ts) exist where pageExists says: an empty
+  // keyword or place-level intent page, or any avenue page type, is a 404.
   const intent = getIntent(rest[0]);
-  // Room Partner pages exist for whole cities only.
-  if (intent && !(intent.slug === "room-partner" && trail.length)) return { kind: "landing", scope: { city, trail, intent } };
+  if (intent) {
+    const scope = { city, trail, intent };
+    return pageExists(await getListings().catch(() => []), scope) ? { kind: "landing", scope } : undefined;
+  }
   const suffix = parseListingSlug(rest[0]);
   const listing = suffix ? await getListingByIdSuffix(suffix) : undefined;
   return listing ? { kind: "listing", listing, requestedPath: `/${citySlug}/${path.join("/")}` } : undefined;

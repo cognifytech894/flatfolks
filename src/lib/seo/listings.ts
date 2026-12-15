@@ -1,35 +1,15 @@
 import type { Listing } from "@/lib/database";
 import { cities, childPlaces, resolvePlace, type City, type IntentSlug, type Place } from "@/lib/seo/locations";
+import { ALWAYS_INDEXED, intents, MIN_LISTINGS_TO_INDEX, type Intent } from "@/seo/keywords";
 
 export { siteUrl as baseUrl } from "@/lib/site-url";
 
-export type Intent = { slug: IntentSlug; label: string; matches: (listing: Listing) => boolean };
-
-const sharingWords = /\b(shar(e|ed|ing)|flatmates?|roommates?|room ?mates?|co-?living|rooms? (in|available))\b/i;
-
-function isOffer(listing: Listing) {
-  return listing.listingKind !== "flat-requirement";
-}
-
-export const intents: Intent[] = [
-  // A room in a shared flat: rooms and PGs, or any flat whose post says it's shared.
-  { slug: "sharing-flat", label: "Sharing Flat", matches: (listing) => isOffer(listing) && (listing.propertyType === "Room" || listing.propertyType === "PG" || sharingWords.test(`${listing.title} ${listing.description || ""}`)) },
-  { slug: "flats-for-rent", label: "Flats for Rent", matches: (listing) => isOffer(listing) && (listing.propertyType === "Flat" || listing.propertyType === "Apartment") },
-  // People who need a place and want to share it.
-  { slug: "flatmates", label: "Flatmates", matches: (listing) => listing.listingKind === "flat-requirement" },
-];
-
-// The same people as Flatmates, for searchers who say "room partner". Only a
-// national and a city-level page: not a hub section, footer column or locality page.
-export const roomPartner: Intent = { slug: "room-partner", label: "Room Partner", matches: (listing) => listing.listingKind === "flat-requirement" };
-
-export function getIntent(slug: string): Intent | undefined {
-  return intents.find((intent) => intent.slug === slug) || (slug === roomPartner.slug ? roomPartner : undefined);
-}
+export type { Intent } from "@/seo/keywords";
+export { allIntents, ALWAYS_INDEXED, getIntent, intents, MIN_LISTINGS_TO_INDEX, roomPartner, variantIntents } from "@/seo/keywords";
 
 /** Pages listing people who are looking for a place (rather than places on offer). */
 export function isSeekerIntent(intent: Intent | undefined): boolean {
-  return intent?.slug === "flatmates" || intent?.slug === "room-partner";
+  return Boolean(intent?.seeker);
 }
 
 /** The intent a listing is filed under in breadcrumbs. */
@@ -70,8 +50,17 @@ export function parseListingSlug(segment: string): string | undefined {
   return segment.match(/-([0-9a-f]{8})$/)?.[1];
 }
 
+// Matching an address against the place tree is the slow part of deciding
+// which pages are indexable (the sitemaps check every page type at every
+// place), and addresses repeat, so each is resolved once per process.
+const placeCache = new Map<string, ReturnType<typeof resolvePlace>>();
+
 export function placeOf(listing: Pick<Listing, "location">) {
-  return resolvePlace(listing.location);
+  if (!placeCache.has(listing.location)) {
+    if (placeCache.size > 5000) placeCache.clear();
+    placeCache.set(listing.location, resolvePlace(listing.location));
+  }
+  return placeCache.get(listing.location);
 }
 
 export function placePath(city: City, trail: Place[] = [], intent?: IntentSlug): string {
@@ -93,30 +82,11 @@ export function inScope(listing: Listing, scope: Scope): boolean {
   if (!scope.city) return true;
   const place = placeOf(listing);
   if (!place) return false;
-  // A combined page (e.g. /greater-noida/noida) shows every listing in its cities.
-  const covers = scope.trail?.length === 1 ? scope.trail[0].coversCities : undefined;
-  if (covers) return place.city.slug === scope.city.slug || covers.includes(place.city.slug);
   if (place.city.slug !== scope.city.slug) return false;
   return (scope.trail || []).every((item, index) => place.trail[index]?.slug === item.slug);
 }
 
 type PageLevel = "city" | "locality" | "society" | "avenue";
-
-/**
- * Genuine listings a page needs before it's indexed, by level and page type.
- * Hubs carry written copy plus every intent, so they need less of their own;
- * avenues are subdivisions of a society, so they need more before they say
- * anything the society page doesn't.
- */
-const indexMinimum: Record<PageLevel, { hub: number; intent: number }> = {
-  city: { hub: 1, intent: 1 },
-  locality: { hub: 2, intent: 2 },
-  society: { hub: 2, intent: 2 },
-  avenue: { hub: 3, intent: 3 },
-};
-
-/** An intent page with this many listings is worth its own result even if its hub shows the same ones. */
-const standaloneIntentMinimum = 4;
 
 function levelOf(trail: Place[]): PageLevel {
   const place = trail[trail.length - 1];
@@ -127,26 +97,38 @@ function genuineIds(listings: Listing[], scope: Scope): string[] {
   return listings.filter((listing) => isGenuine(listing) && inScope(listing, scope)).map((listing) => listing.id).sort();
 }
 
-const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((id, index) => id === b[index]);
+/**
+ * Whether a landing page exists at all (renders, rather than a 404):
+ * - hubs (city, locality, society, avenue) and national pages always do;
+ * - a city's sharing-flat, flats-for-rent and flatmates pages always do, so
+ *   pages that already rank don't flicker in and out with inventory;
+ * - every other page type needs at least one live listing;
+ * - avenues have a hub only.
+ * Links, footers and sitemaps only ever point at pages that exist.
+ */
+export function pageExists(listings: Listing[], scope: Scope): boolean {
+  if (!scope.intent || !scope.city) return true;
+  const trail = scope.trail || [];
+  if (levelOf(trail) === "avenue") return false;
+  if (!trail.length && scope.intent.kind === "core") return true;
+  return listings.some((listing) => inScope(listing, scope));
+}
 
 /**
- * Whether a landing page has enough real, non-duplicate content to be worth
- * indexing (see indexMinimum). On top of the minimum, a place's intent page
- * whose listings are exactly its hub's isn't indexed until it has
- * standaloneIntentMinimum of them, and an avenue whose listings are exactly
- * its society's isn't indexed at all, since the parent page already covers them.
+ * The one rule for indexing a listing-based page: it exists and has
+ * MIN_LISTINGS_TO_INDEX genuine listings, unless it's one of the main
+ * market's ALWAYS_INDEXED pages. National pages are always indexed.
  */
 export function isScopeIndexable(listings: Listing[], scope: Scope): boolean {
-  const trail = scope.trail || [];
-  const level = levelOf(trail);
-  if (!scope.intent && (trail.length ? trail[trail.length - 1].alwaysIndex : scope.city?.alwaysIndex)) return true;
-  // A target city's own intent pages (/noida/flatmates) already rank; an empty spell mustn't drop them from the index.
-  if (scope.intent && !trail.length && scope.city?.alwaysIndex) return true;
-  const ids = genuineIds(listings, scope);
-  if (ids.length < indexMinimum[level][scope.intent ? "intent" : "hub"]) return false;
-  if (scope.intent && level !== "city" && ids.length < standaloneIntentMinimum && sameSet(ids, genuineIds(listings, { ...scope, intent: undefined }))) return false;
-  if (level === "avenue" && sameSet(ids, genuineIds(listings, { ...scope, trail: trail.slice(0, -1) }))) return false;
-  return true;
+  if (!scope.city) return true;
+  if (!pageExists(listings, scope)) return false;
+  if (ALWAYS_INDEXED.has(placePath(scope.city, scope.trail, scope.intent?.slug))) return true;
+  return genuineIds(listings, scope).length >= MIN_LISTINGS_TO_INDEX;
+}
+
+/** Genuine listings on a page, the count its indexing is decided on. */
+export function genuineCount(listings: Listing[], scope: Scope): number {
+  return genuineIds(listings, scope).length;
 }
 
 /** Child places with their live-listing counts, places with listings first. */
