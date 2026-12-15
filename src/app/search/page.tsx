@@ -14,8 +14,9 @@ import { siteUrl as baseUrl } from "@/lib/site-url";
 import { activeFilterCount, matchesSearch, parseSearchFilters, sortListings, type SearchParams } from "@/lib/search-filters";
 import { parseBudget, perMonth } from "@/lib/budget";
 import { flatConfigurationLabel, listingAmenities, roomTypeLabel, tenantPreferenceLabel } from "@/data/listing-attributes";
+import { toOfferCard } from "@/lib/offer-card";
 import { furnishingLabel } from "@/data/furnishing";
-import { listingHeading, listingName } from "@/lib/seo/listing-page";
+import { listingName } from "@/lib/seo/listing-page";
 
 export const dynamic = "force-dynamic";
 
@@ -76,15 +77,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   // so only the fields the card actually displays cross that boundary. Passing
   // the full listing (contactPhone, ownerId, ...) here previously leaked the
   // phone number the login gate on /property/[id] is supposed to hide.
-  const publicListings = filteredListings.map((listing) => ({
-    id: listing.id, href: listingPath(listing), title: listingHeading(listing), location: listing.location, rent: listing.rent,
-    image: listing.image, propertyType: listing.propertyType, genderPreference: listing.genderPreference, offering: roomTypeLabel(listing.roomType),
-    badges: [
-      flatConfigurationLabel(listing.flatConfiguration),
-      furnishingLabel(listing.furnishing),
-      listing.tenantPreference ? `For ${tenantPreferenceLabel(listing.tenantPreference)?.toLowerCase()}` : undefined,
-    ].filter((badge): badge is string => Boolean(badge)),
-  }));
+  const publicListings = filteredListings.map(toOfferCard);
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "ItemList",
