@@ -84,11 +84,11 @@ const noidaExtension: Place = {
   aliases: ["greater noida west", "gr noida west", "noida extn", "gaur city"],
   alwaysIndex: true,
   children: [
-    gaurCity("Gaur City 1", ["6th", "7th"], {
+    gaurCity("Gaur City 1", ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th"], {
       aliases: ["gaur city i", "gaur city one"],
       seo: { h1: "Flats & Flatmates in Gaur City 1", title: "Flats & Flatmates in Gaur City 1, Greater Noida West", description: "Find flats, flatmates and sharing flats in Gaur City 1, Greater Noida West. Browse available rooms and rental flats on FlatFolks." },
     }),
-    gaurCity("Gaur City 2", ["10th", "11th", "12th", "14th", "16th"], {
+    gaurCity("Gaur City 2", ["10th", "11th", "12th", "13th", "14th", "15th", "16th"], {
       aliases: ["gaur city ii", "gaur city two"],
       seo: { h1: "Flats & Flatmates in Gaur City 2", title: "Flats & Flatmates in Gaur City 2, Greater Noida West", description: "Find flats, flatmates and sharing flats in Gaur City 2, Greater Noida West. Explore available rooms and rental flats on FlatFolks." },
     }),
@@ -121,6 +121,10 @@ const noidaExtension: Place = {
     society("Mahagun Mywoods Phase 2", { aliases: ["mahagun my woods phase 2", "mywoods phase 2", "mahagun mywoods 2"] }),
     society("SKA Divino"),
     society("Techzone 4", { aliases: ["tech zone 4", "techzone iv"] }),
+    society("Supertech Ecovillage", { aliases: ["supertech eco village", "ecovillage 1", "ecovillage 2", "ecovillage 3", "eco village 1", "eco village 2", "eco village 3"] }),
+    // Landmarks and sectors rather than societies: their pages read "Gaur Chowk, Noida Extension".
+    { slug: "gaur-chowk", name: "Gaur Chowk", aliases: ["gaur chowk", "gaur city chowk", "char murti", "char murti chowk"] },
+    { slug: "sector-16c", name: "Sector 16C", aliases: ["sector 16 c", "sec 16c", "sec 16 c"] },
     society("Galaxy Vega"),
     society("RG Luxury Homes"),
     society("La Residentia"),
@@ -132,14 +136,18 @@ export const cities: City[] = [
     slug: "noida",
     name: "Noida",
     state: "Uttar Pradesh",
-    aliases: ["noida"],
+    // Jaypee Wish Town addresses often leave out "Noida".
+    aliases: ["noida", "jaypee wish town", "wish town"],
     places: [
       sector(62),
       sector(18),
       sector(137),
+      sector(63),
       sector(75),
       sector(76),
       sector(78),
+      sector(104),
+      { ...sector(134), globalAliases: ["jaypee klassic", "jaypee kosmos", "klassic jaypee"] },
       sector(150),
       sector(143),
       sector(135),
