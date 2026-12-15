@@ -8,9 +8,14 @@ import { flatConfigurationLabel, listingAmenities, tenantPreferenceLabel } from 
 import { furnishingLabel } from "@/data/furnishing";
 import { rupees } from "@/lib/budget";
 
-/** Indexed only if it's a genuine, live listing outside the cities we deliberately don't target. */
+/**
+ * Indexed only if it's a genuine, live listing filed under one of the cities
+ * FlatFolks covers, so it has a /{city}/.../{slug} URL. One whose address
+ * names no city ("Sector 134") stays at /property/{id}, noindex and out of the
+ * sitemap, until the address is fixed.
+ */
 export function isListingIndexable(listing: Listing) {
-  return isGenuine(listing) && !isUnindexedCity(listing.location);
+  return isGenuine(listing) && !isUnindexedCity(listing.location) && Boolean(placeOf(listing));
 }
 
 /** Short place name for titles, e.g. "Gaur City 2, Greater Noida West" rather than the full street address. */

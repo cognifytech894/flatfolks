@@ -94,3 +94,12 @@ describe("keyword pages (src/seo/keywords.ts)", () => {
     assert.match(urlset([{ path: "/x", priority: 0.8 - 0.1 }]), /<priority>0\.7<\/priority>/);
   });
 });
+
+describe("listing URLs", () => {
+  test("the listings sitemap has only /{city}/.../{slug} URLs", async () => {
+    const paths = (await sitemapEntries("listings", [post("Sector 62, Noida"), post("Sector 134"), post("Jaypee Klassic, Sector 134")])).map((entry) => entry.path);
+    assert.equal(paths.length, 2);
+    assert.ok(paths.every((path) => !path.startsWith("/property/")), paths.join(" "));
+    assert.ok(paths.some((path) => path.startsWith("/noida/sector-134/")));
+  });
+});
