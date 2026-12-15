@@ -50,14 +50,43 @@ export function listingName(listing: Listing) {
 // What the post form saves when the poster leaves the title empty (src/app/property/page.tsx).
 const placeholderTitles = new Set(["looking for a flat", "flat available for a flatmate"]);
 
+/** What every photo of the listing shows, for alt text: "Private Room in Gaur City 2, Greater Noida West". */
+export function listingPhotoLabel(listing: Listing) {
+  return `${listingKindName(listing)} in ${listingPlaceName(listing)}`;
+}
+
+/** The poster's own title, unless it's empty or one of the form's placeholders. */
+function ownTitle(listing: Listing) {
+  const own = listing.title?.trim() ?? "";
+  return own && !placeholderTitles.has(own.toLowerCase()) ? own : undefined;
+}
+
 /**
- * The heading on the listing's own page: the title the poster wrote, or the
- * built name (listingName) when they left it empty. The page's <title> and
- * cards still use the built name, so search keywords don't depend on it.
+ * The card heading in lists: the title the poster wrote, or the built name
+ * (listingName) when they left it empty.
  */
 export function listingHeading(listing: Listing) {
-  const own = listing.title?.trim() ?? "";
-  return own && !placeholderTitles.has(own.toLowerCase()) ? own : listingName(listing);
+  return ownTitle(listing) || listingName(listing);
+}
+
+/**
+ * The <h1> on the listing's own page, built from its fields so it always
+ * names the kind of place and where it is, in step with the <title>:
+ * "2 BHK Sharing Flat in Sector 73, Noida – for Female Flatmates".
+ */
+export function listingH1(listing: Listing) {
+  const name = listingName(listing);
+  if (listing.listingKind === "flat-requirement") return name;
+  const wholeFlat = primaryIntent(listing).slug === "flats-for-rent";
+  if (listing.genderPreference === "Family") return `${name} – for Families`;
+  if (listing.genderPreference === "Male" || listing.genderPreference === "Female") return `${name} – for ${listing.genderPreference} ${wholeFlat ? "Tenants" : "Flatmates"}`;
+  return name;
+}
+
+/** The poster's own title, shown under the <h1> when it says something the built heading doesn't. */
+export function listingSubheading(listing: Listing) {
+  const own = ownTitle(listing);
+  return own && own.toLowerCase() !== listingName(listing).toLowerCase() ? own : undefined;
 }
 
 /** "2 BHK Sharing Flat in Sector 73, Noida – ₹4,000/month | Female Flatmate". The suffix is dropped when it would make the title too long. */

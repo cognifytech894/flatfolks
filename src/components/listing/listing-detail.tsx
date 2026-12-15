@@ -12,7 +12,7 @@ import { lifestylePreferences } from "@/data/preferences";
 import { furnishingLabel } from "@/data/furnishing";
 import { propertyTypeLabel, requirementWantLabel } from "@/data/listing-attributes";
 import { perMonth } from "@/lib/budget";
-import { listingHeading, listingName } from "@/lib/seo/listing-page";
+import { listingH1, listingName, listingPhotoLabel, listingSubheading } from "@/lib/seo/listing-page";
 
 function formatDate(value?: string) {
   if (!value) return undefined;
@@ -65,9 +65,20 @@ export function ListingDetail({ listing: original, isLoggedIn, url, crumbs, rela
         url,
         ...(listing.createdAt ? { datePublished: listing.createdAt } : {}),
       } : {
+        // The page itself is the listing: RealEstateListing (a WebPage) carries
+        // when it was posted, and is about the Accommodation on offer.
+        "@type": "RealEstateListing",
+        "@id": `${url}#listing`,
+        name: listingName(listing),
+        url,
+        ...(listing.createdAt ? { datePosted: listing.createdAt } : {}),
+        mainEntity: { "@id": `${url}#accommodation` },
+      },
+      isRequirement ? null : {
         // Accommodation is the semantically correct schema.org type for a rental
         // listing (Product/Offer is built for things you buy, not rent).
         "@type": "Accommodation",
+        "@id": `${url}#accommodation`,
         name: listingName(listing),
         description: listing.description || `${listing.propertyType} in ${listing.location}`,
         url,
@@ -82,11 +93,12 @@ export function ListingDetail({ listing: original, isLoggedIn, url, crumbs, rela
           priceCurrency: "INR",
           availability: "https://schema.org/InStock",
           url,
+          ...(listing.createdAt ? { validFrom: listing.createdAt } : {}),
           ...(listing.availableFrom ? { availabilityStarts: listing.availableFrom } : {}),
         },
       },
       breadcrumbJsonLd(crumbs),
-    ],
+    ].filter(Boolean),
   };
 
   const contactGate = (
@@ -199,14 +211,15 @@ export function ListingDetail({ listing: original, isLoggedIn, url, crumbs, rela
             {/* With photos, the contact card sits beside the gallery; otherwise beside the details. */}
             {withGallery && (
               <div className="grid gap-5 p-3 sm:p-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-stretch lg:gap-6 lg:p-5">
-                <PhotoCarousel photos={photos} title={listingName(listing)} />
+                <PhotoCarousel photos={photos} title={listingPhotoLabel(listing)} />
                 {ownerCard}
               </div>
             )}
             <div className={`flex flex-col gap-8 p-5 sm:p-6 lg:flex-row lg:p-8 ${withGallery ? "pt-2 sm:pt-2 lg:pt-3" : ""}`}>
               <div className="min-w-0 flex-1 space-y-6">
                 <div>
-                  <h1 className="text-2xl font-semibold tracking-tight text-stone-950 sm:text-3xl">{listingHeading(listing)}</h1>
+                  <h1 className="text-2xl font-semibold tracking-tight text-stone-950 sm:text-3xl">{listingH1(listing)}</h1>
+                  {listingSubheading(listing) && <p className="mt-2 text-base font-medium text-stone-700">&ldquo;{listingSubheading(listing)}&rdquo;</p>}
                   <p className="mt-3 flex items-start gap-2 text-stone-600"><MapPin className="mt-1 h-4 w-4 shrink-0" /> {listing.location}</p>
                   {!isRequirement && listing.nearbyMetro && <p className="mt-2 flex items-start gap-2 text-sm text-stone-600"><TrainFront className="mt-0.5 h-4 w-4 shrink-0" /> Nearest metro: {listing.nearbyMetro} <span className="text-stone-500">(as given by the poster)</span></p>}
                   {posted && <p className="mt-2 flex items-center gap-2 text-sm text-stone-500"><Clock className="h-4 w-4" /> Posted {posted}</p>}
