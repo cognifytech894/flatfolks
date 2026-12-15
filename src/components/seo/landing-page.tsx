@@ -10,7 +10,7 @@ import type { Listing } from "@/lib/database";
 import { affordsRent, parseBudget, parseRent, rupees, withinBudget } from "@/lib/budget";
 import { safeJsonLd } from "@/lib/json-ld";
 import { listingsForVisitor } from "@/lib/visitor";
-import { allIntents, baseUrl, canonicalScope, childPlacesByListings, inScope, intents, isScopeIndexable, isSeekerIntent, listingPath, placePath, type Intent, type Scope } from "@/lib/seo/listings";
+import { allIntents, baseUrl, canonicalScope, childPlacesByListings, cities, inScope, intents, isScopeIndexable, isSeekerIntent, listingPath, placePath, type Intent, type Scope } from "@/lib/seo/listings";
 import { childPlaces, placeLabel, type City, type IntentSlug, type Place } from "@/lib/seo/locations";
 import { listingName } from "@/lib/seo/listing-page";
 import { placeBlurb } from "@/lib/seo/place-content";
@@ -359,9 +359,29 @@ function AtAGlance({ matches }: { matches: Listing[] }) {
  * how many, the rent range and median, how many are furnished, where in the
  * place most of them are, and the other names the place goes by.
  */
+/** Cities with listings on a national intent page, most first. */
+function citiesByCount(matches: Listing[], intent: Intent) {
+  return cities
+    .map((city) => ({ city, count: matches.filter((listing) => inScope(listing, { city, intent })).length }))
+    .filter(({ count }) => count > 0)
+    .sort((a, b) => b.count - a.count);
+}
+
+/** The national intent pages (/room-partner, /flatmates…): where the listings are and what they cost. */
+function nationalIntro(intent: Intent, matches: Listing[]): string[] {
+  const top = citiesByCount(matches, intent).slice(0, 3);
+  const priced = intent.seeker ? matches : matches.filter(isOfferListing);
+  const first = matches.length
+    ? `FlatFolks has ${countOf(matches.length, intent.noun)} right now${top.length ? `, most in ${top.map(({ city, count }) => `${city.name} (${count})`).join(", ")}` : ""}.`
+    : `There are no ${intent.noun[1]} on FlatFolks right now.`;
+  const money = priced.length >= 3 ? ` ${intent.seeker ? "Budgets" : "Rents"} run ${rentRange(priced)} a month, with a median of ${rupees(medianRent(priced))}.` : "";
+  return [`${first}${money}`, intent.explain("Delhi NCR and Jaipur")];
+}
+
 function introFor(scope: Scope, matches: Listing[]): string[] {
   const { city, intent } = scope;
   const place = label(scope);
+  if (!city && intent) return nationalIntro(intent, matches);
   if (!city || !place) return [];
   const trail = scope.trail || [];
   const noun: [string, string] = intent ? intent.noun : ["listing", "listings"];
@@ -393,8 +413,24 @@ function introFor(scope: Scope, matches: Listing[]): string[] {
 type Faq = { question: string; answer: string };
 
 /** FAQs answered from the page's own listings, so every answer is specific and true. Price questions need 3 listings. */
+/** FAQs for the national room-partner and flatmates pages: budgets, cities, splitting rent, safety. */
+function nationalSeekerFaqs(intent: Intent, matches: Listing[]): Faq[] {
+  const who = intent.slug === "room-partner" ? "room partner" : "flatmate";
+  const top = citiesByCount(matches, intent);
+  const faqs: Faq[] = [];
+  if (matches.length >= 3) faqs.push({ question: `What budget do people looking for a ${who} have?`, answer: `The ${matches.length} people looking on FlatFolks right now have budgets of ${rentRange(matches)} a month, with a median of ${rupees(medianRent(matches))}.` });
+  faqs.push({ question: `Where are people looking for a ${who}?`, answer: top.length
+    ? `Right now: ${top.map(({ city, count }) => `[${city.name}](${placePath(city, [], intent.slug)}) (${count})`).join(", ")}.`
+    : `Nobody right now. [Post your room](/property?intent=flatmate) and people looking in your area will find it.` });
+  faqs.push({ question: `How do ${who}s usually split the rent?`, answer: "Most split the rent by room: a bigger room or one with its own bathroom pays more, and a shared room is split equally. The deposit, electricity, Wi-Fi, maid and cook are usually split equally. Agree on it, and on the notice period, before moving in." });
+  faqs.push({ question: `How do I stay safe when meeting a ${who}?`, answer: "Meet in person and visit the flat before paying anything. Don't pay a deposit or token to someone you haven't met, get the rent, deposit and notice period in writing, and don't share OTPs or bank details." });
+  faqs.push({ question: "Is there any brokerage on FlatFolks?", answer: "No. FlatFolks is free: no brokerage, no premium plan and no paid contact limits. You contact people directly." });
+  return faqs;
+}
+
 function faqsFor(scope: Scope, matches: Listing[], listings: Listing[]): Faq[] {
   const { city, intent } = scope;
+  if (!city && intent?.seeker) return nationalSeekerFaqs(intent, matches);
   if (!city) return [];
   const trail = scope.trail || [];
   const place = label(scope)!;
@@ -457,7 +493,8 @@ function faqsFor(scope: Scope, matches: Listing[], listings: Listing[]): Faq[] {
  */
 function relatedLinks(scope: Scope, listings: Listing[]): { title: string; links: [string, string][] }[] {
   const { city, intent } = scope;
-  if (!city) return [];
+  // National intent pages link the same page in every city.
+  if (!city) return intent ? [{ title: `${intent.label} by city`, links: cities.map((item) => [`${intent.label} in ${item.name}`, placePath(item, [], intent.slug)] as [string, string]) }] : [];
   const trail = scope.trail || [];
   const place = label(scope)!;
   const here = allIntents
@@ -599,7 +636,7 @@ export async function LandingPage({ scope, listings: allListings, filters }: { s
 
           {faqs.length > 0 && (
             <section className="mt-10">
-              <h2 className="text-lg font-semibold text-stone-900">Questions people ask about {place}</h2>
+              <h2 className="text-lg font-semibold text-stone-900">{place ? `Questions people ask about ${place}` : `Questions about finding ${intent?.slug === "room-partner" ? "a room partner" : "flatmates"}`}</h2>
               <div className="mt-3 divide-y divide-stone-100 rounded-2xl border border-stone-200">
                 {faqs.map((faq) => (
                   <details key={faq.question} className="group p-4">
