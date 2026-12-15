@@ -138,6 +138,7 @@ export const cities: City[] = [
       sector(18),
       sector(137),
       sector(63),
+      sector(73),
       sector(75),
       sector(76),
       sector(78),
