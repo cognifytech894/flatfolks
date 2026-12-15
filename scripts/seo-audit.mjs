@@ -107,7 +107,7 @@ async function sitemapUrls() {
 }
 
 function generatedPaths() {
-  const paths = ["/", "/sharing-flat", "/flats-for-rent", "/flatmates", "/room-partner", "/about", "/contact", "/rent-receipt-generator"];
+  const paths = ["/", "/sharing-flat", "/flats-for-rent", "/flatmates", "/room-partner", "/about", "/contact"];
   for (const city of cities) {
     paths.push(placePath(city));
     for (const intent of allIntents) paths.push(placePath(city, [], intent.slug));
@@ -149,7 +149,7 @@ const pages = await mapLimit(paths, concurrency, async (path) => {
 
 const failures = [...sitemapProblems];
 const notes = [];
-const staticPaths = new Set(["/", "/sharing-flat", "/flats-for-rent", "/flatmates", "/room-partner", "/about", "/contact", "/privacy-policy", "/terms", "/rent-receipt-generator"]);
+const staticPaths = new Set(["/", "/sharing-flat", "/flats-for-rent", "/flatmates", "/room-partner", "/about", "/contact", "/privacy-policy", "/terms"]);
 const rendered = pages.filter((page) => page.status === 200);
 const byPath = new Map(pages.map((page) => [page.path, page]));
 

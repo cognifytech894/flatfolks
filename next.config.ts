@@ -75,6 +75,8 @@ const nextConfig: NextConfig = {
       // pages, which target the same searches.
       { source: "/greater-noida/noida", destination: "/noida", statusCode: 301 },
       { source: "/greater-noida/noida/:path*", destination: "/noida/:path*", statusCode: 301 },
+      // The rent receipt generator was removed.
+      { source: "/rent-receipt-generator", destination: "/", statusCode: 301 },
       // The blog and its guides were removed. Each city guide sends its readers
       // to the live listings for that city; anything else goes home.
       ...Object.entries(removedGuides).map(([slug, destination]) => ({ source: `/blog/${slug}`, destination, permanent: true })),

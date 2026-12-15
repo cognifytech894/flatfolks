@@ -80,7 +80,6 @@ const aboutLinks = [
   ["Terms & Conditions", "/terms"],
   ["Privacy Policy", "/privacy-policy"],
   ["Contact", "/contact"],
-  ["Rent Receipt Generator", "/rent-receipt-generator"],
 ] as const;
 
 // Outline glyphs drawn inline (the icon set has no brand logos).
