@@ -27,7 +27,16 @@ export const metadata: Metadata = {
     // report the homepage as their og:url.
   },
   twitter: { card: "summary_large_image" },
+  verification: siteVerification(),
 };
+
+// Search Console and Bing Webmaster ownership tags, rendered only when their env var is set.
+function siteVerification(): Metadata["verification"] {
+  const google = process.env.NEXT_PUBLIC_GSC_VERIFICATION?.trim();
+  const bing = process.env.NEXT_PUBLIC_BING_VERIFICATION?.trim();
+  if (!google && !bing) return undefined;
+  return { ...(google ? { google } : {}), ...(bing ? { other: { "msvalidate.01": bing } } : {}) };
+}
 
 // The site only ships a light theme; without this, some browsers apply an
 // automatic dark-mode heuristic that double-inverts sections already styled
