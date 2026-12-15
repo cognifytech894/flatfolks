@@ -201,12 +201,24 @@ function keywordDescription(intent: Intent, place: string, matches: Listing[]) {
   ], "Contact owners directly, zero fees.");
 }
 
+/**
+ * Keeps a description at 120–160 characters, the length search results show
+ * whole: drops trailing sentences while it's longer, adds one while shorter.
+ */
+function withinLength(text: string): string {
+  let sentences = text.match(/[^.!?]+[.!?]+(?=\s|$)/g)?.map((sentence) => sentence.trim()) || [text];
+  while (sentences.join(" ").length > 160 && sentences.length > 1) sentences = sentences.slice(0, -1);
+  let out = sentences.join(" ");
+  for (const extra of ["Contact them directly, zero fees.", "Free to post your own."]) if (out.length < 120 && `${out} ${extra}`.length <= 160) out = `${out} ${extra}`;
+  return out;
+}
+
 function description(scope: Scope, matches: Listing[]): string {
   const node = deepest(scope);
   const keywordPlace = titleLabel(scope);
   if (scope.intent && isKeywordIntent(scope.intent) && keywordPlace) return keywordDescription(scope.intent, keywordPlace, matches);
   if (!scope.intent && node?.seo?.description) return node.seo.description;
-  const place = titleLabel(scope) || "Delhi, Noida, Greater Noida, Gurgaon and Ghaziabad";
+  const place = titleLabel(scope) || "Delhi NCR";
   const offers = matches.filter((listing) => listing.listingKind !== "flat-requirement");
   const cheapest = offers.length ? Math.min(...offers.map((listing) => listing.rent)) : 0;
   const from = cheapest ? ` from ${rupees(cheapest)}/month` : "";
@@ -275,7 +287,7 @@ function hasFilters(filters: LandingFilters) {
 export function landingMetadata(scope: Scope, listings: Listing[], filters: LandingFilters): Metadata {
   const matches = listings.filter((listing) => inScope(listing, scope));
   const pageTitle = title(scope);
-  const pageDescription = description(scope, matches);
+  const pageDescription = withinLength(description(scope, matches));
   // Page types that duplicate another (roommate → flatmates) point their canonical at it.
   const canonicalTarget = canonicalScope(scope);
   const canonical = `${baseUrl}${landingPath(canonicalTarget)}`;

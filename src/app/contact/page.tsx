@@ -7,7 +7,7 @@ import { siteUrl as baseUrl } from "@/lib/site-url";
 
 export const metadata: Metadata = {
   title: "Contact FlatFolks",
-  description: "Get in touch with FlatFolks for help with your account, a listing, or to report a problem.",
+  description: "Get in touch with FlatFolks for help with your account or a listing, to report a problem or a suspicious post, or to suggest an area we should cover.",
   alternates: { canonical: `${baseUrl}/contact` },
   openGraph: { title: "Contact FlatFolks", type: "website", siteName: "FlatFolks", url: `${baseUrl}/contact` },
 };

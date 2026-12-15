@@ -6,7 +6,7 @@ import { siteUrl as baseUrl } from "@/lib/site-url";
 
 export const metadata: Metadata = {
   title: "FlatFolks Privacy Policy",
-  description: "How FlatFolks collects, uses and protects your personal information when you search for rooms, flats and flatmates.",
+  description: "How FlatFolks collects, uses and protects your personal information when you search for or list rooms, flats and flatmates, and the choices you have.",
   alternates: { canonical: `${baseUrl}/privacy-policy` },
   openGraph: { title: "FlatFolks Privacy Policy", type: "website", siteName: "FlatFolks", url: `${baseUrl}/privacy-policy` },
 };

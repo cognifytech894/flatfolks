@@ -18,8 +18,8 @@ export function isListingIndexable(listing: Listing) {
   return isGenuine(listing) && !isUnindexedCity(listing.location) && Boolean(placeOf(listing));
 }
 
-/** Short place name for titles, e.g. "Gaur City 2, Greater Noida West" rather than the full street address. */
-export function listingPlaceName(listing: Listing) {
+/** Short place name for titles, e.g. "Gaur City 2, Greater Noida West" rather than the full street address; `short` drops the wider area ("Gaur City 2"). */
+export function listingPlaceName(listing: Listing, { short = false } = {}) {
   const place = placeOf(listing);
   if (!place) return listing.location;
   if (!place.trail.length) {
@@ -29,7 +29,7 @@ export function listingPlaceName(listing: Listing) {
   }
   const label = placeLabel(place.city, place.trail);
   const area = place.trail.find((item) => item.areaName);
-  return area && area !== place.trail[place.trail.length - 1] ? `${label}, ${area.areaName}` : label;
+  return area && !short && area !== place.trail[place.trail.length - 1] ? `${label}, ${area.areaName}` : label;
 }
 
 /** What's on offer (or wanted), from the structured fields: "2 BHK Sharing Flat", "Private Room", "PG". */
@@ -46,8 +46,8 @@ function listingKindName(listing: Listing) {
  * The listing's name, built from its fields rather than the poster's own title
  * (which can be as bare as "2bhk"): "2 BHK Sharing Flat in Sector 73, Noida".
  */
-export function listingName(listing: Listing) {
-  const place = listingPlaceName(listing);
+export function listingName(listing: Listing, { short = false } = {}) {
+  const place = listingPlaceName(listing, { short });
   const kind = listingKindName(listing);
   return listing.listingKind === "flat-requirement" ? `Looking for a ${kind} in ${place}` : `${kind} in ${place}`;
 }
@@ -94,14 +94,28 @@ export function listingSubheading(listing: Listing) {
   return own && own.toLowerCase() !== listingName(listing).toLowerCase() ? own : undefined;
 }
 
-/** "2 BHK Sharing Flat in Sector 73, Noida – ₹4,000/month | Female Flatmate". The suffix is dropped when it would make the title too long. */
+/**
+ * "2 BHK Sharing Flat in Sector 73, Noida – ₹4,000/month | Female Flatmate",
+ * at most 60 characters: the first of these that fits, from the full form
+ * down to the name alone, dropping the gender suffix, then the wider area
+ * ("Greater Noida West"), then the price.
+ */
 export function listingTitle(listing: Listing) {
   const isRequirement = listing.listingKind === "flat-requirement";
-  const main = `${listingName(listing)} – ${isRequirement ? "Budget " : ""}${rupees(listing.rent)}/month`;
+  const price = `${isRequirement ? "Budget " : ""}${rupees(listing.rent)}/month`;
   const gender = listing.genderPreference === "Male" || listing.genderPreference === "Female" ? listing.genderPreference : undefined;
   const wholeFlat = !isRequirement && primaryIntent(listing).slug === "flats-for-rent";
   const suffix = listing.genderPreference === "Family" ? "Family" : gender ? `${gender} ${wholeFlat ? "Tenants" : "Flatmate"}` : undefined;
-  return suffix && main.length + suffix.length <= 72 ? `${main} | ${suffix}` : main;
+  const name = listingName(listing);
+  const shortName = listingName(listing, { short: true });
+  const candidates = [
+    suffix ? `${name} – ${price} | ${suffix}` : undefined,
+    `${name} – ${price}`,
+    `${shortName} – ${price}`,
+    name,
+    shortName,
+  ].filter(Boolean) as string[];
+  return candidates.find((candidate) => candidate.length <= 60) || shortName;
 }
 
 /** A plain meta description from the fields, whole phrases only, at most 155 characters. */

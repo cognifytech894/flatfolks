@@ -8,7 +8,7 @@ import { contactAddress } from "@/data/contact";
 
 export const metadata: Metadata = {
   title: "About FlatFolks",
-  description: "FlatFolks (Flat Folks, flatfolks.in) helps you find rooms, flats and flatmates in Delhi NCR and Jaipur. 100% free: no premium plan, no brokerage, no paid contacts.",
+  description: "FlatFolks (Flat Folks, flatfolks.in) helps you find rooms, flats and flatmates in Delhi NCR and Jaipur. 100% free: no premium plan, brokerage or paid contacts.",
   alternates: { canonical: `${baseUrl}/about` },
   openGraph: { title: "About FlatFolks", description: "FlatFolks helps you find rooms, flats, and compatible flatmates, with direct contact with owners.", type: "website", siteName: "FlatFolks", url: `${baseUrl}/about` },
 };
