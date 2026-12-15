@@ -101,9 +101,11 @@ describe("places and listing URLs", () => {
   });
 
   test("the listings sitemap has only /{city}/{locality}/.../{slug} URLs", async () => {
-    const paths = (await sitemapEntries("listings", [post("Sector 62, Noida"), post("Sector 134"), post("Jaypee Klassic, Sector 134"), ])).map((entry) => entry.path);
-    assert.equal(paths.length, 2);
+    const paths = (await sitemapEntries("listings", [post("Sector 62, Noida"), post("Sector 134"), post("Jaypee Klassic, Sector 134"), post("Sector 73, Noida", { title: "2bhk" })])).map((entry) => entry.path);
+    assert.equal(paths.length, 3);
     assert.ok(paths.every((path) => !path.startsWith("/property/")), paths.join(" "));
     assert.ok(paths.some((path) => path.startsWith("/noida/sector-134/")));
+    // Sector 73 has its own place, so its listings get a locality in the URL.
+    assert.ok(paths.some((path) => /^\/noida\/sector-73\/2bhk-[0-9a-f]{8}$/.test(path)), paths.join(" "));
   });
 });
