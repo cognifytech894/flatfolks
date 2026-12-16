@@ -119,9 +119,12 @@ function generatedPaths() {
   return paths;
 }
 
-/** URLs that must 301, with where to: roommate/room-partner at every city and place, and the fixed ones. */
+/**
+ * URLs that must 301, with where to: roommate/room-partner at every city and place, and the fixed ones.
+ * A listing's slug follows its title, which the owner or an admin can edit, so its target is a pattern.
+ */
 function promisedRedirects() {
-  const out = [["/greater-noida/noida", "/noida"], ["/greater-noida/noida/sharing-flat", "/noida/sharing-flat"], ["/noida/2bhk-ddeaba4a", "/noida/sector-73/2bhk-ddeaba4a"]];
+  const out = [["/greater-noida/noida", "/noida"], ["/greater-noida/noida/sharing-flat", "/noida/sharing-flat"], ["/noida/2bhk-ddeaba4a", /^\/noida\/sector-73\/(?:[a-z0-9-]+-)?ddeaba4a$/]];
   const places = [...cities.map((city) => ({ city, trail: [] })), ...allPlaceTrails()];
   for (const { city, trail } of places) for (const slug of ["roommate", "room-partner"]) out.push([placePath(city, trail, slug), placePath(city, trail, "flatmates")]);
   return out;
@@ -200,7 +203,7 @@ const redirectResults = await mapLimit(redirects, concurrency, async ([from, to]
   const location = response.location ? new URL(response.location, base).pathname : "";
   return { from, to, status: response.status, location };
 });
-for (const result of redirectResults) if (result.status !== 301 || result.location !== result.to) failures.push(`${result.from}: expected 301 to ${result.to}, got ${result.status}${result.location ? ` to ${result.location}` : ""}`);
+for (const result of redirectResults) if (result.status !== 301 || !(result.to instanceof RegExp ? result.to.test(result.location) : result.location === result.to)) failures.push(`${result.from}: expected 301 to ${result.to}, got ${result.status}${result.location ? ` to ${result.location}` : ""}`);
 
 // Internal links from indexable pages.
 const crawled = new Map(pages.map((page) => [page.path, page.status]));

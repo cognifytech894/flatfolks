@@ -1,7 +1,7 @@
 // Blocks an IP from admin login for good after 3 wrong attempts in a row.
 // Only admin login is affected; the rest of the site keeps working for that IP.
 // A block stays until an admin unblocks it from the admin panel or its row is
-// deleted from admin_login_blocks (see DEPLOYMENT.md).
+// deleted: DELETE FROM admin_login_blocks WHERE ip = '<ip>';
 //
 // Each attempt is counted *before* the password is checked, in one atomic
 // statement, so firing many requests at once can't sneak in extra guesses
