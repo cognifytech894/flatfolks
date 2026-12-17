@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Loader2, MessageCircle, Phone } from "lucide-react";
+import { track, type ListingEventParams } from "@/lib/analytics";
 
 // Assumes an Indian mobile number when no country code was entered.
 function toWhatsAppNumber(phone: string) {
@@ -13,7 +14,7 @@ function toWhatsAppNumber(phone: string) {
  * The poster's number isn't in the page; a signed-in member asks for it here
  * (counted against a daily limit on the server), then gets WhatsApp and Call.
  */
-export function ContactReveal({ listingId, centered, chatLabel = "WhatsApp" }: { listingId: string; centered: boolean; chatLabel?: string }) {
+export function ContactReveal({ listingId, centered, chatLabel = "WhatsApp", eventParams }: { listingId: string; centered: boolean; chatLabel?: string; eventParams: ListingEventParams }) {
   const [phone, setPhone] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -22,10 +23,12 @@ export function ContactReveal({ listingId, centered, chatLabel = "WhatsApp" }: {
     setLoading(true); setError("");
     try {
       const response = await fetch("/api/listings/contact", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: listingId }) });
-      if (response.status === 401) { window.location.assign(`/auth?next=${encodeURIComponent(window.location.pathname)}`); return; }
+      // Signed out (e.g. the session ended while the page was open): counted as a login drop-off.
+      if (response.status === 401) { track("contact_login_required", eventParams); window.location.assign(`/auth?next=${encodeURIComponent(window.location.pathname)}`); return; }
       const result = await response.json() as { phone?: string; error?: string };
       if (!response.ok || !result.phone) throw new Error(result.error || "Could not load the number.");
       setPhone(result.phone);
+      track("contact_reveal", eventParams);
     } catch (err) { setError(err instanceof Error ? err.message : "Could not load the number."); }
     finally { setLoading(false); }
   }
@@ -44,8 +47,8 @@ export function ContactReveal({ listingId, centered, chatLabel = "WhatsApp" }: {
     <>
       <p className={`flex items-center gap-2 text-sm font-medium text-stone-700 ${centered ? "justify-center" : ""}`}><Phone className="h-4 w-4 text-stone-500" /> {phone}</p>
       <div className="flex gap-3">
-        <a href={`https://wa.me/${toWhatsAppNumber(phone)}`} target="_blank" rel="noopener noreferrer" className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white"><MessageCircle className="h-4 w-4" /> {chatLabel}</a>
-        <a href={`tel:${phone}`} className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-stone-900 px-4 py-3 text-sm font-semibold text-white"><Phone className="h-4 w-4" /> Call</a>
+        <a href={`https://wa.me/${toWhatsAppNumber(phone)}`} target="_blank" rel="noopener noreferrer" onClick={() => track("whatsapp_click", eventParams)} className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white"><MessageCircle className="h-4 w-4" /> {chatLabel}</a>
+        <a href={`tel:${phone}`} onClick={() => track("call_click", eventParams)} className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-stone-900 px-4 py-3 text-sm font-semibold text-white"><Phone className="h-4 w-4" /> Call</a>
       </div>
     </>
   );

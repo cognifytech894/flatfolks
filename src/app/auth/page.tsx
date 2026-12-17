@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { track } from "@/lib/analytics";
 import { LockKeyhole, Mail, MapPin, UserRound, UsersRound } from "lucide-react";
 import { BackLink } from "@/components/ui/back-link";
 import { searchLocations } from "@/data/indian-cities";
@@ -55,12 +56,14 @@ export default function AuthPage() {
       const result = await response.json() as { error?: string; user?: PublicUser; isNewUser?: boolean };
       if (!response.ok || !result.user) throw new Error(result.error || "Invalid or expired OTP.");
       if (result.isNewUser) {
+        track("sign_up", { method: "email" });
         setUserId(result.user.id);
         // Left empty on purpose: a new member must type their own name (the
         // account's placeholder name is just the email's first part).
         setName("");
         setStep("onboarding");
       } else {
+        track("login", { method: "email" });
         finish(result.user);
       }
     } catch (error) { setMessage(error instanceof Error ? error.message : "Invalid or expired OTP."); }

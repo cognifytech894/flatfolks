@@ -2,6 +2,9 @@ import Link from "next/link";
 import { withoutOwnerDetails } from "@/lib/visitor";
 import { Armchair, Bath, Bed, CalendarDays, Clock, Home as HomeIcon, Lock, MapPin, ShieldAlert, TrainFront, UserRound, UsersRound, Wallet } from "lucide-react";
 import { ContactReveal } from "@/components/listing/contact-reveal";
+import { TrackListingView } from "@/components/analytics/track-listing-view";
+import { TrackedLoginLink } from "@/components/analytics/tracked-login-link";
+import { listingEventParams } from "@/lib/analytics";
 import { SaveListingButton } from "@/components/listing/save-listing-button";
 import { PhotoCarousel } from "@/components/listing/photo-carousel";
 import { Breadcrumbs, breadcrumbJsonLd, type Crumb } from "@/components/seo/breadcrumbs";
@@ -56,6 +59,8 @@ export function ListingDetail({ listing: original, isLoggedIn, url, crumbs, rela
   const available = formatDate(listing.availableFrom);
   // Optional fields: listings posted before they existed simply don't show them.
   const furnishing = furnishingLabel(listing.furnishing);
+  // GA4 event details: listing id, room or requirement, and city (no personal data).
+  const eventParams = listingEventParams(listing.id, listing.listingKind, url.replace(/^https?:\/\/[^/]+/, ""));
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -108,14 +113,14 @@ export function ListingDetail({ listing: original, isLoggedIn, url, crumbs, rela
       <Lock className="mx-auto h-5 w-5 text-stone-500" />
       <p className="mt-2 text-sm font-semibold text-stone-800">Login to view contact details</p>
       <p className="mt-1 text-xs text-stone-500">Sign in to see the phone number and message {isRequirement ? "them" : "the owner"} directly.</p>
-      <Link href="/auth" className="mt-3 flex items-center justify-center rounded-2xl bg-brand-800 px-4 py-3 text-sm font-semibold text-white">Login to continue</Link>
+      <TrackedLoginLink params={eventParams} className="mt-3 flex items-center justify-center rounded-2xl bg-brand-800 px-4 py-3 text-sm font-semibold text-white">Login to continue</TrackedLoginLink>
     </div>
   );
 
   // The number itself isn't in the page: members ask for it (see ContactReveal),
   // which is logged and capped per day so numbers can't be scraped in bulk.
   const contactActions = (centered: boolean) => !isLoggedIn ? contactGate : listing.contactPhone ? (
-    <ContactReveal listingId={listing.id} centered={centered} chatLabel={isRequirement ? "Chat" : "WhatsApp"} />
+    <ContactReveal listingId={listing.id} centered={centered} chatLabel={isRequirement ? "Chat" : "WhatsApp"} eventParams={eventParams} />
   ) : (
     <p className="text-sm text-stone-500">No contact number was provided for this listing.</p>
   );
@@ -206,6 +211,7 @@ export function ListingDetail({ listing: original, isLoggedIn, url, crumbs, rela
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
+      <TrackListingView params={eventParams} />
       <div className="min-h-screen bg-cream-50">
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
           <Breadcrumbs crumbs={crumbs} />

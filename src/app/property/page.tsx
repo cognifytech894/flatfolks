@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import { track } from "@/lib/analytics";
 import { useSearchParams } from "next/navigation";
 import { Camera, CheckCircle2, Loader2, MapPin, Phone, X } from "lucide-react";
 import { BackLink } from "@/components/ui/back-link";
@@ -109,6 +110,7 @@ function PostListing() {
       });
       const result = await response.json() as { error?: string };
       if (!response.ok) throw new Error(result.error || "Could not publish your post.");
+      track("listing_submit", { listing_kind: isFlatRequirement ? "requirement" : "room", photo_count: isFlatRequirement ? 0 : images.filter((image) => image.url).length });
       setStatus("success");
       setMessage(isFlatRequirement ? "Requirement posted! Flat owners can now find it under Find Flatmates." : "Flat posted! People looking for a flat can now find it under Find Flats.");
       setForm((current) => ({ title: "", description: "", location: "", society: "", budget: "", deposit: "", availableFrom: "", genderPreference: "Any", propertyType: "Flat", contactPhone: current.contactPhone, bedrooms: "1", bathrooms: "1", furnishing: "", nearbyMetro: "", flatConfiguration: "", roomType: "", tenantPreference: "" })); setSelectedAmenities([]); setSelectedPreferences([]); setImages([]);
