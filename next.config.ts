@@ -35,7 +35,7 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: "https",
-        hostname: new URL(process.env.SUPABASE_URL || "https://crrsgarixvwzytirurgb.supabase.co").hostname,
+        hostname: new URL(process.env.SUPABASE_URL || "https://hmhpokpnbvkdfvocbwbj.supabase.co").hostname,
         port: "",
         pathname: `/storage/v1/object/public/${process.env.SUPABASE_STORAGE_BUCKET || "listing-photos"}/**`,
         search: "",
