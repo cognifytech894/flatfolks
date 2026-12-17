@@ -10,7 +10,7 @@ import { toOfferCard } from "@/lib/offer-card";
 
 // Server-rendered so search engines see every card in the page HTML. Only
 // display fields are read here — never contactPhone.
-export function ListingCard({ listing }: { listing: Listing }) {
+export function ListingCard({ listing, preload = false }: { listing: Listing; preload?: boolean }) {
   const href = listingPath(listing);
   if (listing.listingKind === "flat-requirement") {
     const name = listing.ownerName || "FlatFolks member";
@@ -34,5 +34,5 @@ export function ListingCard({ listing }: { listing: Listing }) {
       </article>
     );
   }
-  return <OfferCard listing={toOfferCard(listing)} heading="h3" />;
+  return <OfferCard listing={toOfferCard(listing)} heading="h3" preload={preload} />;
 }

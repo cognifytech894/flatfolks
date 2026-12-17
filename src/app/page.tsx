@@ -35,10 +35,11 @@ const cities = [
   ["Jaipur", "photo-1477587458883-47145ed94245", "/jaipur"],
 ];
 
-// The hero photo is the largest image above the fold (the LCP), so it alone
-// loads eagerly with high fetch priority; everything else lazy-loads.
-function Unsplash({ id, alt, className, eager, priority, sizes }: { id: string; alt: string; className?: string; eager?: boolean; priority?: boolean; sizes: string }) {
-  return <Image src={`https://images.unsplash.com/${id}?auto=format&fit=crop&w=1000&q=82`} alt={alt} fill loading={eager ? "eager" : undefined} fetchPriority={priority ? "high" : undefined} className={className ?? "object-cover"} sizes={sizes} />;
+// The hero photo is the largest image above the fold (the LCP), so it alone is
+// preloaded: a <link> in <head> starts it before the rest of the page HTML has
+// arrived. Everything else lazy-loads.
+function Unsplash({ id, alt, className, preload, sizes }: { id: string; alt: string; className?: string; preload?: boolean; sizes: string }) {
+  return <Image src={`https://images.unsplash.com/${id}?auto=format&fit=crop&w=1000&q=82`} alt={alt} fill preload={preload} className={className ?? "object-cover"} sizes={sizes} />;
 }
 
 const sectionTitle = "text-2xl font-extrabold tracking-tight text-brand-800 sm:text-3xl";
@@ -115,7 +116,7 @@ export default async function Home() {
 
             <div className="relative order-3 mx-auto w-full max-w-md lg:order-2 lg:max-w-none">
               <div className="relative aspect-[4/3] overflow-hidden rounded-[2.5rem] border-4 border-white shadow-lift sm:rounded-[3.5rem] lg:aspect-[5/4] lg:rounded-[42%_58%_46%_54%/52%_44%_56%_48%]">
-                <Unsplash id="photo-1543269865-cbf427effbad" alt="Flatmates laughing together at a table" eager priority sizes="(max-width: 1024px) 90vw, 600px" />
+                <Unsplash id="photo-1543269865-cbf427effbad" alt="Flatmates laughing together at a table" preload sizes="(max-width: 1024px) 90vw, 600px" />
               </div>
               <span className="absolute -left-2 top-6 animate-float rounded-full bg-white px-4 py-2 text-sm font-bold text-brand-800 shadow-soft sm:-left-5">Good Vibes</span>
               <span className="absolute -right-1 top-1/2 animate-float rounded-full bg-brand-800 px-4 py-2 text-sm font-bold text-white shadow-soft [animation-delay:-2s] sm:-right-4">Memories</span>

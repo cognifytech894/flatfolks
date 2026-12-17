@@ -11,13 +11,15 @@ function lookingFor(gender?: string) {
 }
 
 /** The room/flat card used on /search and on every city, place and keyword page, so a listing looks the same wherever it's found. */
-export function OfferCard({ listing, heading: Heading = "h2", newTab = false }: { listing: OfferCardListing; heading?: "h2" | "h3"; newTab?: boolean }) {
+// preload: the page's first card photo is usually its largest image on a phone (the LCP),
+// so it's announced in <head> instead of lazy-loading after the whole page has arrived.
+export function OfferCard({ listing, heading: Heading = "h2", newTab = false, preload = false }: { listing: OfferCardListing; heading?: "h2" | "h3"; newTab?: boolean; preload?: boolean }) {
   const tab = newTab ? { target: "_blank", rel: "noopener" } : {};
   return (
     <article className="flex h-full flex-col overflow-hidden rounded-[1.5rem] border border-stone-200 bg-white shadow-sm">
       <div className="relative h-40 w-full shrink-0">
         {listing.image
-          ? <Image src={listing.image} alt={listing.alt} fill className="object-cover" sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 480px" />
+          ? <Image src={listing.image} alt={listing.alt} fill preload={preload} className="object-cover" sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 480px" />
           : <div className="grid h-full w-full place-items-center bg-stone-100 text-sm font-medium text-stone-600">No photos</div>}
       </div>
       {/* Every line is one line high (long text truncates, badges stay on one row), so all cards are the same size. */}

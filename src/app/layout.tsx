@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Manrope } from "next/font/google";
+import Script from "next/script";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { ActivityPing } from "@/components/layout/activity-ping";
@@ -60,8 +61,9 @@ export default function RootLayout({
       className={`${inter.variable} ${manrope.variable} h-full antialiased`}
     >
       <head>
-        {/* Google Analytics 4 (gtag.js), server-rendered in <head> as Google's snippet expects; async, so it never blocks rendering. */}
-        <script async src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`} />
+        {/* Google Analytics 4. This small snippet defines gtag() and queues the page view
+            at once; gtag.js itself (about 1 s of a phone's processor time) loads below
+            during idle time, and then sends everything queued. */}
         <script
           dangerouslySetInnerHTML={{
             __html: `window.dataLayer = window.dataLayer || [];
@@ -77,6 +79,7 @@ gtag('config', '${GA_MEASUREMENT_ID}');`,
         <div className="flex-1">{children}</div>
         <Footer />
         <ActivityPing />
+        <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`} strategy="lazyOnload" />
       </body>
     </html>
   );

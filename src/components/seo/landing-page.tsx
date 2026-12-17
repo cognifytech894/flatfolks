@@ -514,6 +514,24 @@ function relatedLinks(scope: Scope, listings: Listing[]): { title: string; links
   ];
 }
 
+/**
+ * The first card photo in page order ("main:{id}" on an intent page, "{section}:{id}" on a
+ * place hub, where the same listing can show in several sections). On a phone it's the
+ * largest image on screen, so only it is preloaded; every other card photo lazy-loads.
+ */
+function firstPhotoKey(intent: Intent | undefined, shown: Listing[], inPage: Listing[]): string | undefined {
+  const hasPhoto = (listing: Listing) => listing.listingKind !== "flat-requirement" && Boolean(listing.image);
+  if (intent) {
+    const first = shown.find(hasPhoto);
+    return first && `main:${first.id}`;
+  }
+  for (const section of intents) {
+    const first = inPage.filter((listing) => section.matches(listing)).slice(0, 3).find(hasPhoto);
+    if (first) return `${section.slug}:${first.id}`;
+  }
+  return undefined;
+}
+
 export async function LandingPage({ scope, listings: allListings, filters }: { scope: Scope; listings: Listing[]; filters: LandingFilters }) {
   // Requirement cards show who posted them only to signed-in members.
   const listings = await listingsForVisitor(allListings);
@@ -523,6 +541,7 @@ export async function LandingPage({ scope, listings: allListings, filters }: { s
   const crumbs = [...crumbsFor(city, trail), ...(intent ? [{ name: intent.label, href: path }] : [])];
   const inPage = listings.filter((listing) => inScope(listing, scope));
   const shown = applyFilters(inPage, filters);
+  const firstPhoto = firstPhotoKey(intent, shown, inPage);
   const place = label(scope);
   const postHref = isSeekerIntent(intent) ? "/property?intent=flat" : "/property?intent=flatmate";
   const faqs = faqsFor(scope, inPage, listings);
@@ -585,7 +604,7 @@ export async function LandingPage({ scope, listings: allListings, filters }: { s
           {intent ? (
             <section className="mt-6">
               <p className="text-sm text-stone-500">{shown.length} listing{shown.length === 1 ? "" : "s"}{hasFilters(filters) ? " match these filters" : ""}</p>
-              <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{shown.map((listing) => <ListingCard key={listing.id} listing={listing} />)}</div>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{shown.map((listing) => <ListingCard key={listing.id} listing={listing} preload={firstPhoto === `main:${listing.id}`} />)}</div>
               {shown.length === 0 && isSeekerIntent(intent) && filters.rent ? (
                 // Only the owner's own number: no suggested amounts, no requirements below it.
                 <div className="mt-2 rounded-2xl border border-dashed border-stone-300 p-8 text-center text-sm text-stone-600">
@@ -619,7 +638,7 @@ export async function LandingPage({ scope, listings: allListings, filters }: { s
                     {pageExists(listings, { ...scope, intent: section }) && <Link href={landingPath({ ...scope, intent: section })} className="inline-flex shrink-0 items-center gap-1 py-1 text-sm font-semibold text-brand-600 hover:underline">View all <ArrowRight className="h-4 w-4" /></Link>}
                   </div>
                   {sectionListings.length
-                    ? <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{sectionListings.map((listing) => <ListingCard key={listing.id} listing={listing} />)}</div>
+                    ? <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{sectionListings.map((listing) => <ListingCard key={listing.id} listing={listing} preload={firstPhoto === `${section.slug}:${listing.id}`} />)}</div>
                     : <p className="mt-3 text-sm text-stone-500">No listings here yet. <Link href={postHref} className="font-semibold text-brand-600">Post yours</Link>.</p>}
                 </section>
               );
